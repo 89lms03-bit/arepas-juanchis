@@ -154,6 +154,7 @@ function doPost(e) {
     if (!id || !nombre || (bowls + chorizos) === 0) return salida_({ ok: false, error: 'datos incompletos' });
 
     const ss = libro_();
+    if (ss.getSpreadsheetTimeZone() !== ZONA) ss.setSpreadsheetTimeZone(ZONA);
     const ped = ss.getSheetByName(HOJAS.pedidos);
     // Evita duplicados si el cliente toca el botón dos veces
     if (ped.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext()) return salida_({ ok: true, dup: true });
@@ -201,8 +202,9 @@ function viernesDeEntrega_(ahora) {
   if (!abierto && (dow === 4 || dow === 5)) dias += 7;
   if (dias === 0) dias = 7;
   const hoy = Utilities.formatDate(ahora, ZONA, 'yyyy-MM-dd').split('-').map(Number);
-  // Se guarda como fórmula DATE() para que sea una fecha pura (sin hora) en la zona de la hoja
-  return { fecha: `=DATE(${hoy[0]},${hoy[1]},${hoy[2]}+${dias})`, fueraDeHorario: !abierto };
+  // Fecha pura (medianoche en Bogotá) para que cuadre con HOY() en la hoja
+  const destino = Utilities.formatDate(new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + dias, 12)), 'UTC', 'yyyy-MM-dd');
+  return { fecha: Utilities.parseDate(destino, ZONA, 'yyyy-MM-dd'), fueraDeHorario: !abierto };
 }
 function hoja_(ss, nombre) { return ss.getSheetByName(nombre) || ss.insertSheet(nombre); }
 function estiloEncabezado_(r) { r.setBackground('#09366B').setFontColor('#FFFFFF').setFontWeight('bold'); }
