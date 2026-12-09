@@ -26,6 +26,8 @@ const COLS = ['ID', 'Fecha pedido', 'Viernes de entrega', 'Nombre', 'Celular', '
 // ======================= CONFIGURACIÓN INICIAL =======================
 function configurar() {
   const ss = SpreadsheetApp.getActive();
+  // Si la hoja ya viene armada (como la que se creó en tu Drive), no toca nada
+  if (ss.getSheetByName(HOJAS.tablero)) { Logger.log('La hoja ya está configurada.'); return; }
   ss.setSpreadsheetTimeZone(ZONA);
   ss.rename('Las arepas de Juanchis - Pedidos y ventas');
 
@@ -110,7 +112,7 @@ function configurar() {
     ['PRÓXIMO VIERNES', '=TODAY()+MOD(5-WEEKDAY(TODAY(),2),7)'],
     ['Pedidos', '=COUNTIFS(Pedidos!C2:C,B13,Pedidos!R2:R,"<>Cancelado")'],
     ['Bowls', '=SUMIFS(Pedidos!I2:I,Pedidos!C2:C,B13,Pedidos!R2:R,"<>Cancelado")'],
-    ['Arepas a preparar', '=B15*Parámetros!B6'],
+    ['Arepas a preparar', "=B15*'Parámetros'!B6"],
     ['Chorizos', '=SUMIFS(Pedidos!J2:J,Pedidos!C2:C,B13,Pedidos!R2:R,"<>Cancelado")'],
     ['Ventas de ese viernes', '=SUMIFS(Pedidos!M2:M,Pedidos!C2:C,B13,Pedidos!R2:R,"<>Cancelado")'],
     ['Pedidos sin confirmar', '=COUNTIFS(Pedidos!C2:C,B13,Pedidos!R2:R,"Nuevo")']
