@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos · Las arepas de Juanchis</title>
+<meta name="description" content="Arepas de peto rellenas de queso y chorizos. Pide de lunes a jueves 12 m, despachamos los viernes. Domicilio gratis en Compensar, Renova22 y Usatama.">
+<meta property="og:title" content="Las arepas de Juanchis · Haz tu pedido">
+<meta property="og:description" content="Bowl 5 arepas de peto con queso $11.000 · Chorizo $3.500. Pedidos lunes a jueves 12 m, entrega los viernes.">
+<meta property="og:image" content="https://89lms03-bit.github.io/arepas-juanchis/img/arepas.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#09366B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Roboto+Slab:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F6F3E2;--brown:#09366B;--clay:#D2301E;--corn:#FFC753;--green:#1F7A4D;--muted:#3B4A63}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--brown);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding:24px 18px 120px}
+.brand{font-family:'Roboto Slab',serif;font-weight:800;font-size:15px;letter-spacing:4px;text-transform:uppercase;color:var(--clay);margin-top:14px}
+h1{font-family:'Alfa Slab One',serif;font-weight:400;font-size:52px;line-height:1;margin:2px 0 6px;color:var(--brown)}
+h1 span{color:var(--clay)}
+.pill{display:inline-block;background:var(--brown);color:var(--corn);font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;padding:7px 14px;border-radius:999px}
+.sub{margin:0 0 18px;color:var(--muted)}
+.status{border-radius:18px;padding:14px 16px;margin-bottom:18px;font-weight:500}
+.status.open{background:#DDF3E6;color:#14532F}
+.status.closed{background:#FCE3D9;color:#7A2410}
+.status b{display:block;font-size:18px}
+.card{background:#fff;border:2px solid var(--brown);border-radius:22px;padding:18px;margin-bottom:16px}
+.card h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase;margin:0 0 12px;color:var(--clay)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.item+.item{border-top:1px dashed #C9CDB8}
+.item .name{font-weight:700}
+.item .price{color:var(--muted);font-size:15px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:50%;border:2px solid var(--brown);background:var(--corn);font-size:24px;font-weight:700;color:var(--brown);cursor:pointer;line-height:1}
+.step button:disabled{background:#EFE6D2;border-color:#B9A98A;color:#8A7A5C;cursor:default}
+.step output{min-width:34px;text-align:center;font-size:22px;font-weight:700}
+label{display:block;font-weight:700;font-size:15px;margin:12px 0 6px}
+input,select,textarea{width:100%;font:inherit;padding:12px 14px;border:2px solid #CDBB97;border-radius:14px;background:#FFFDF7;color:var(--brown)}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--corn);border-color:var(--brown)}
+textarea{min-height:70px;resize:vertical}
+.hint{font-size:14px;color:var(--muted);margin-top:4px}
+.err{color:#9B1C0C;font-size:14px;font-weight:700;margin-top:4px;display:none}
+.radios{display:flex;flex-wrap:wrap;gap:8px}
+.radios label{margin:0;font-weight:500;display:flex;align-items:center;gap:8px;border:2px solid #CDBB97;border-radius:999px;padding:10px 14px;cursor:pointer;min-height:44px}
+.radios input{width:auto;margin:0;accent-color:var(--clay)}
+.radios label:has(input:checked){border-color:var(--brown);background:#FFF0C7}
+.summary{background:var(--brown);color:var(--cream)}
+.summary h2{color:var(--corn)}
+.row{display:flex;justify-content:space-between;padding:4px 0}
+.total{font-family:'Alfa Slab One',serif;font-size:32px;font-weight:400;border-top:1px solid #3A5D8F;margin-top:8px;padding-top:10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,244,220,.96);border-top:2px solid var(--brown);padding:12px 18px}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.btn{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border-radius:16px;font-weight:700;font-size:18px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.wa{background:var(--green);color:#fff}
+.wa[aria-disabled=true]{background:#9DB8A9;pointer-events:none}
+.mail{flex:0 0 auto;padding:0 16px;background:#fff;color:var(--brown);border:2px solid var(--brown)}
+.ok{display:none;background:#DDF3E6;color:#14532F;border-radius:18px;padding:14px 16px;margin-bottom:16px;font-weight:500}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.foot{font-size:14px;color:var(--muted);text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <span class="pill">100% maíz peto · rellenas de queso</span>
+  <div class="brand">Las arepas de</div>
+  <h1>Juanchis</h1>
+  <p class="sub">Arma tu pedido y envíalo por WhatsApp en un toque. Pedidos de lunes a jueves hasta las 12 m; despachamos los viernes con <b>domicilio gratis</b> en Compensar, Edificio Renova22 y barrio Usatama. Otros lugares: costo adicional vía InDrive, DiDi, etc.</p>
+
+  <div id="status" class="status" role="status"></div>
+
+  <section class="card" aria-labelledby="h-prod">
+    <h2 id="h-prod">Tu pedido</h2>
+    <div class="item">
+      <div><div class="name">Bowl 5 arepas crudas</div><div class="price">$11.000 c/u</div></div>
+      <div class="step"><button type="button" data-k="bowl" data-d="-1" aria-label="Quitar un bowl">−</button><output id="q-bowl">1</output><button type="button" data-k="bowl" data-d="1" aria-label="Agregar un bowl">+</button></div>
+    </div>
+    <div class="item">
+      <div><div class="name">Chorizo precocido</div><div class="price">$3.500 c/u</div></div>
+      <div class="step"><button type="button" data-k="chorizo" data-d="-1" aria-label="Quitar un chorizo">−</button><output id="q-chorizo">0</output><button type="button" data-k="chorizo" data-d="1" aria-label="Agregar un chorizo">+</button></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-datos">
+    <h2 id="h-datos">Tus datos</h2>
+    <label for="nombre">Nombre</label>
+    <input id="nombre" autocomplete="name" placeholder="¿A nombre de quién?">
+    <div class="err" id="e-nombre">Escribe tu nombre.</div>
+
+    <label for="cel">Celular</label>
+    <input id="cel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="300 000 0000">
+    <div class="err" id="e-cel">Escribe un celular de 10 dígitos.</div>
+
+    <label>¿Cómo lo recibes?</label>
+    <div class="radios" role="radiogroup">
+      <label><input type="radio" name="entrega" value="Domicilio gratis - Edificio Renova22" checked>Domicilio · Renova22</label>
+      <label><input type="radio" name="entrega" value="Domicilio gratis - Compensar">Domicilio · Compensar</label>
+      <label><input type="radio" name="entrega" value="Domicilio gratis - Barrio Usatama">Domicilio · Barrio Usatama</label>
+      <label><input type="radio" name="entrega" value="Otro lugar - domicilio con costo adicional (InDrive, DiDi, etc.)">Otro lugar (costo adicional)</label>
+    </div>
+    <div id="dir-box" hidden>
+      <label for="dir">Apto, dirección o sede</label>
+      <input id="dir" placeholder="Ej: Apto 1204 / Calle 12 # 3-45">
+      <div class="hint" id="dir-hint">El domicilio es gratis en esta zona.</div>
+      <div class="err" id="e-dir">Indica el apto o la dirección.</div>
+    </div>
+
+    <label for="pago">Forma de pago</label>
+    <select id="pago">
+      <option>Efectivo</option>
+      <option>Nequi</option>
+      <option>Daviplata</option>
+      <option>Transferencia bancaria</option>
+    </select>
+
+    <div class="trap" aria-hidden="true"><label for="web">No llenar</label><input id="web" tabindex="-1" autocomplete="off"></div>
+    <label for="notas">Notas (opcional)</label>
+    <textarea id="notas" placeholder="Hora en que estás, indicaciones, etc."></textarea>
+  </section>
+
+  <section class="card summary" aria-labelledby="h-res">
+    <h2 id="h-res">Resumen</h2>
+    <div class="row"><span id="r-bowl"></span><span id="r-bowl-v"></span></div>
+    <div class="row" id="r-cho-row"><span id="r-cho"></span><span id="r-cho-v"></span></div>
+    <div class="row total"><span>Total</span><span id="r-total"></span></div>
+    <div class="row" style="font-size:15px;color:#F2DDB4"><span>Entrega</span><span id="r-fecha"></span></div>
+  </section>
+  <div class="ok" id="ok" role="status"></div>
+  <p class="foot"><b>Las arepas de Juanchis</b> · Pedidos de lunes a jueves 12 m · Despacho los viernes<br>WhatsApp 300 556 0479</p>
+</main>
+
+<div class="bar"><div class="in">
+  <a id="wa" class="btn wa" href="#" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>
+    <span id="wa-txt">Enviar pedido por WhatsApp</span>
+  </a>
+  <a id="mail" class="btn mail" href="#" hidden aria-label="Enviar pedido por correo">Correo</a>
+</div></div>
+
+<script>
+// ===== CONFIGURACIÓN: cambia aquí precios, número y correo =====
+const CONFIG = {
+  whatsapp: "573005560479",   // 57 + número, sin espacios
+  sheetsUrl: "",              // URL de la aplicación web de Apps Script (termina en /exec)
+  correo: "",                 // ej: "pedidos@gmail.com" — si lo dejas vacío, no aparece el botón de correo
+  precios: { bowl: 11000, chorizo: 3500 }
+};
+// ===============================================================
+const q = { bowl: 1, chorizo: 0 };
+let pedidoId = nuevoId(), enviado = false;
+function cambio(){ if (enviado) { pedidoId = nuevoId(); enviado = false; $("ok").style.display = "none"; } render(); }
+function nuevoId(){ const b = ahoraBogota(); const p = (n) => String(n).padStart(2,"0"); return "J" + p(b.getMonth()+1) + p(b.getDate()) + "-" + Math.random().toString(36).slice(2,6).toUpperCase(); }
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => "$" + n.toLocaleString("es-CO");
+const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+
+function ahoraBogota(){
+  // Hora de Colombia (UTC-5, sin horario de verano)
+  const now = new Date();
+  return new Date(now.getTime() + now.getTimezoneOffset()*60000 - 5*3600000);
+}
+function calcularEntrega(){
+  const b = ahoraBogota();
+  const dow = b.getDay(), h = b.getHours();
+  const abierto = (dow >= 1 && dow <= 3) || (dow === 4 && h < 12);   // lunes 00:00 a jueves 12:00
+  let dias = (5 - dow + 7) % 7;           // días hasta el próximo viernes
+  if (!abierto && (dow === 4 || dow === 5)) dias += 7;   // jueves tarde y viernes: queda para la otra semana
+  if (dias === 0) dias = 7;
+  const f = new Date(b); f.setDate(b.getDate() + dias);
+  return { abierto, fecha: `viernes ${f.getDate()} de ${MESES[f.getMonth()]}` };
+}
+function entregaSel(){ return document.querySelector('input[name="entrega"]:checked').value; }
+
+function render(){
+  $("q-bowl").textContent = q.bowl; $("q-chorizo").textContent = q.chorizo;
+  document.querySelectorAll(".step button").forEach(b => {
+    if (+b.dataset.d < 0) b.disabled = q[b.dataset.k] <= (b.dataset.k === "bowl" ? 0 : 0);
+  });
+  const vb = q.bowl*CONFIG.precios.bowl, vc = q.chorizo*CONFIG.precios.chorizo, total = vb+vc;
+  $("r-bowl").textContent = `${q.bowl} bowl${q.bowl===1?"":"s"} (5 arepas c/u)`; $("r-bowl-v").textContent = fmt(vb);
+  $("r-cho-row").hidden = q.chorizo === 0;
+  $("r-cho").textContent = `${q.chorizo} chorizo${q.chorizo===1?"":"s"}`; $("r-cho-v").textContent = fmt(vc);
+  $("r-total").textContent = fmt(total);
+
+  const e = calcularEntrega();
+  $("r-fecha").textContent = e.fecha;
+  const st = $("status");
+  st.className = "status " + (e.abierto ? "open" : "closed");
+  st.innerHTML = e.abierto
+    ? `<b>¡Pedidos abiertos!</b>Pide antes del jueves a las 12 m y lo recibes el ${e.fecha}.`
+    : `<b>Recibimos pedidos de lunes a jueves hasta las 12 m</b>Igual puedes dejar tu pedido ya: queda separado para el ${e.fecha}.`;
+
+  $("dir-box").hidden = false;
+  $("dir-hint").textContent = entregaSel().startsWith("Otro lugar") ? "Este domicilio tiene un valor adicional: se envía por InDrive, DiDi u otra plataforma y lo pagas aparte." : "El domicilio es gratis en esta zona.";
+  $("wa-txt").textContent = total > 0 ? `Enviar pedido · ${fmt(total)}` : "Agrega al menos un producto";
+  $("wa").setAttribute("aria-disabled", total > 0 ? "false" : "true");
+
+  const msg = mensaje(e, total, vb, vc);
+  $("wa").href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+  if (CONFIG.correo){
+    $("mail").hidden = false;
+    $("mail").href = `mailto:${CONFIG.correo}?subject=${encodeURIComponent("Pedido Las arepas de Juanchis - " + ($("nombre").value.trim()||"cliente"))}&body=${encodeURIComponent(msg)}`;
+  }
+}
+function mensaje(e, total, vb, vc){
+  const lineas = [
+    `*NUEVO PEDIDO ${pedidoId} · Las arepas de Juanchis*`,
+    "",
+    `• ${q.bowl} bowl(s) de 5 arepas crudas — ${fmt(vb)}`
+  ];
+  if (q.chorizo) lineas.push(`• ${q.chorizo} chorizo(s) precocido(s) — ${fmt(vc)}`);
+  lineas.push(`*Total: ${fmt(total)}*`, "",
+    `Nombre: ${$("nombre").value.trim()}`,
+    `Celular: ${$("cel").value.trim()}`,
+    `Entrega: ${entregaSel()}${$("dir-box").hidden ? "" : " — " + $("dir").value.trim()}`,
+    `Pago: ${$("pago").value}`,
+    `Para el: ${e.fecha}${e.abierto ? "" : " (pedido fuera de horario)"}`);
+  const n = $("notas").value.trim(); if (n) lineas.push(`Notas: ${n}`);
+  return lineas.join("\n");
+}
+function validar(){
+  let ok = true;
+  const chk = (id, cond) => { $("e-"+id).style.display = cond ? "none" : "block"; if(!cond && ok){ $(id).focus(); } ok = ok && cond; };
+  chk("nombre", $("nombre").value.trim().length >= 2);
+  chk("cel", $("cel").value.replace(/\D/g,"").length === 10);
+  if (!$("dir-box").hidden) chk("dir", $("dir").value.trim().length >= 2);
+  return ok;
+}
+document.querySelectorAll(".step button").forEach(b => b.addEventListener("click", () => {
+  q[b.dataset.k] = Math.max(0, q[b.dataset.k] + +b.dataset.d); cambio();
+}));
+document.querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("input", cambio));
+document.querySelectorAll('input[name="entrega"]').forEach(el => el.addEventListener("change", cambio));
+function registrar(){
+  if (!CONFIG.sheetsUrl) return;
+  const datos = {
+    id: pedidoId, nombre: $("nombre").value.trim(), celular: $("cel").value.trim(),
+    entrega: entregaSel(), direccion: $("dir").value.trim(), pago: $("pago").value,
+    bowls: q.bowl, chorizos: q.chorizo, notas: $("notas").value.trim(), web: $("web").value
+  };
+  try {
+    fetch(CONFIG.sheetsUrl, { method: "POST", mode: "no-cors", keepalive: true,
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(datos) });
+  } catch (e) {}
+}
+["wa","mail"].forEach(id => $(id).addEventListener("click", (ev) => {
+  render();
+  if (!validar()) { ev.preventDefault(); return; }
+  registrar();
+  enviado = true;
+  const ok = $("ok");
+  ok.style.display = "block";
+  ok.innerHTML = `<b>¡Pedido ${pedidoId} registrado!</b><br>Se abrió WhatsApp con tu pedido: solo dale <b>Enviar</b> para confirmarlo. Te respondemos por ahí.`;
+}));
+render();
+</script>
+</body>
+</html>
