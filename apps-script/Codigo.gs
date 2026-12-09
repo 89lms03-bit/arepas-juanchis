@@ -17,6 +17,9 @@ const HOJAS = {
   tablero: 'Tablero'
 };
 const ZONA = 'America/Bogota';
+// ID de la hoja (está en su URL). Así el código funciona dentro o fuera de la hoja.
+const SHEET_ID = '1-16Btkejj37FsEV776MnGsxRQM1XhAzCwhTBtSvG7CI';
+function libro_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
 const NOTIFICAR_POR_CORREO = true; // te llega un correo por cada pedido nuevo
 
 const COLS = ['ID', 'Fecha pedido', 'Viernes de entrega', 'Nombre', 'Celular', 'Entrega', 'Dirección / apto',
@@ -25,7 +28,7 @@ const COLS = ['ID', 'Fecha pedido', 'Viernes de entrega', 'Nombre', 'Celular', '
 
 // ======================= CONFIGURACIÓN INICIAL =======================
 function configurar() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = libro_();
   // Si la hoja ya viene armada (como la que se creó en tu Drive), no toca nada
   if (ss.getSheetByName(HOJAS.tablero)) { Logger.log('La hoja ya está configurada.'); return; }
   ss.setSpreadsheetTimeZone(ZONA);
@@ -150,7 +153,7 @@ function doPost(e) {
     const bowls = ent_(d.bowls), chorizos = ent_(d.chorizos);
     if (!id || !nombre || (bowls + chorizos) === 0) return salida_({ ok: false, error: 'datos incompletos' });
 
-    const ss = SpreadsheetApp.getActive();
+    const ss = libro_();
     const ped = ss.getSheetByName(HOJAS.pedidos);
     // Evita duplicados si el cliente toca el botón dos veces
     if (ped.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext()) return salida_({ ok: true, dup: true });

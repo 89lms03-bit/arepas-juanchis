@@ -24,7 +24,7 @@ Cliente → index.html (GitHub Pages) ─┬─> WhatsApp (mensaje con el pedido
 
 ## 1. Google Sheet + Apps Script (una sola vez, ~10 min)
 
-1. Abre **https://sheets.new** con tu cuenta de Google (se crea una hoja en blanco).
+1. Abre **https://sheets.new** con tu cuenta de Google (se crea una hoja en blanco). *(Ya hecho: la hoja y el proyecto "Pedidos Las arepas de Juanchis" están creados y conectados.)*
 2. Menú **Extensiones → Apps Script**.
 3. Borra lo que hay en `Código.gs` y pega todo el contenido de `apps-script/Codigo.gs`. Guarda (icono de disquete).
 4. ⚙️ **Configuración del proyecto** → Zona horaria: **(GMT-05:00) Bogotá**.
