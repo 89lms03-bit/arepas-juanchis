@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pedidos Sandra · Las arepas de Juanchis</title>
+<meta name="theme-color" content="#09366B">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../img/icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F6F3E2;--navy:#09366B;--red:#D2301E;--yel:#FFC753;--green:#1F7A4D;--muted:#3B4A63;--line:#CDBB97}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--navy);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.4}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-family:'Alfa Slab One',serif;font-weight:400;font-size:28px;margin:0;line-height:1}
+.sub{font-size:14px;color:var(--muted);font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.tabs{display:flex;gap:8px;margin:8px 0 14px}
+.tabs button{flex:1;min-height:44px;border-radius:999px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:700 15px 'DM Sans',sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:var(--yel)}
+.card{background:#fff;border:2px solid var(--navy);border-radius:20px;padding:16px;margin-bottom:14px}
+.card h2{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;margin:0 0 10px;color:var(--red)}
+.mic{width:100%;min-height:88px;border-radius:20px;border:0;background:var(--red);color:#fff;font:700 20px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer}
+.mic.on{background:var(--navy);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(9,54,107,.15)}}
+.hint{font-size:14px;color:var(--muted);margin:8px 0 0}
+textarea,input,select{width:100%;font:inherit;padding:12px;border:2px solid var(--line);border-radius:14px;background:#FFFDF7;color:var(--navy)}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--yel);border-color:var(--navy)}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:700 16px 'DM Sans',sans-serif;cursor:pointer;padding:0 14px}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff;min-height:56px;font-size:18px;width:100%}
+.btn.primary:disabled{opacity:.6}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.item+.item{border-top:1px dashed #DAD5BE}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:48px;height:48px;border-radius:50%;border:2px solid var(--navy);background:var(--yel);font-size:24px;font-weight:700;color:var(--navy);cursor:pointer}
+.step output{min-width:36px;text-align:center;font-size:24px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;font-weight:500;font-size:15px;display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;min-height:44px}
+.chips input{width:auto;margin:0;accent-color:var(--red)}
+.chips label:has(input:checked){border-color:var(--navy);background:#FFF0C7}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:12px}
+.check input{width:24px;height:24px;accent-color:var(--green)}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-family:'Alfa Slab One',serif;font-size:26px;margin-top:6px}
+.msg{border-radius:14px;padding:12px 14px;margin:0 0 14px;font-weight:500;display:none}
+.msg.ok{display:block;background:#DDF3E6;color:#14532F}
+.msg.err{display:block;background:#FCE3D9;color:#7A2410}
+.msg.info{display:block;background:#E3ECF8;color:var(--navy)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(246,243,226,.97);border-top:2px solid var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:560px;margin:0 auto}
+.lista .p{padding:10px 0;border-top:1px dashed #DAD5BE;font-size:15px}
+.lista .p:first-child{border-top:0}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:4px;background:#EEE;color:#333}
+.tag.s{background:#FFF0C7;color:#6B4A00}.tag.pg{background:#DDF3E6;color:#14532F}
+.big{font-family:'Alfa Slab One',serif;font-size:30px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:6px}
+.stats div{background:#FBF8EC;border-radius:14px;padding:10px 4px}
+.stats small{display:block;font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}
+[hidden]{display:none!important}
+#pinBox{max-width:380px;margin:40px auto;text-align:center}
+</style>
+</head>
+<body>
+
+<div id="pinBox" class="wrap" hidden>
+  <h1>Pedidos Sandra</h1>
+  <p class="hint">Escribe tu PIN una sola vez en este celular.</p>
+  <label for="pin">PIN</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+  <div style="height:12px"></div>
+  <button class="btn primary" id="pinOk" type="button">Entrar</button>
+  <div class="msg" id="pinMsg" role="status"></div>
+</div>
+
+<main class="wrap" id="app" hidden>
+  <header>
+    <div><div class="sub">Las arepas de Juanchis</div><h1>Pedidos Sandra</h1></div>
+    <button class="btn" type="button" id="salir" aria-label="Cerrar sesión en este celular">Salir</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
+    <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos del viernes</button>
+  </div>
+
+  <div class="msg" id="msg" role="status"></div>
+
+  <section id="vNuevo">
+    <div class="card">
+      <h2>1. Dicta el pedido</h2>
+      <button class="mic" id="mic" type="button">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+        <span id="micTxt">Tocar y hablar</span>
+      </button>
+      <p class="hint">Ejemplo: <i>"Sandra Casallas, dos bowls y un chorizo, Compensar, paga con Nequi, celular 320 561 2270"</i></p>
+      <label for="dictado">Lo que entendí (puedes corregirlo o escribirlo)</label>
+      <textarea id="dictado" placeholder="También puedes usar el micrófono del teclado aquí"></textarea>
+      <div style="height:10px"></div>
+      <button class="btn" type="button" id="interpretar" style="width:100%">Llenar el pedido con este texto</button>
+    </div>
+
+    <div class="card">
+      <h2>2. Revisa y ajusta</h2>
+      <label for="nombre">Nombre del cliente</label>
+      <input id="nombre" autocomplete="off">
+      <div class="item">
+        <div><b>Bowls</b> <span class="hint">($11.000)</span></div>
+        <div class="step"><button type="button" data-k="bowls" data-d="-1" aria-label="Quitar un bowl">−</button><output id="q-bowls">1</output><button type="button" data-k="bowls" data-d="1" aria-label="Agregar un bowl">+</button></div>
+      </div>
+      <div class="item">
+        <div><b>Chorizos</b> <span class="hint">($3.500)</span></div>
+        <div class="step"><button type="button" data-k="chorizos" data-d="-1" aria-label="Quitar un chorizo">−</button><output id="q-chorizos">0</output><button type="button" data-k="chorizos" data-d="1" aria-label="Agregar un chorizo">+</button></div>
+      </div>
+
+      <label>Entrega</label>
+      <div class="chips" id="zonas">
+        <label><input type="radio" name="zona" value="Domicilio gratis - Edificio Renova22" checked>Renova22</label>
+        <label><input type="radio" name="zona" value="Domicilio gratis - Compensar">Compensar</label>
+        <label><input type="radio" name="zona" value="Domicilio gratis - Barrio Usatama">Usatama</label>
+        <label><input type="radio" name="zona" value="Domicilio gratis - Barrio Samper Mendoza">Samper Mendoza</label>
+        <label><input type="radio" name="zona" value="Recoge en apto 509">Recoge en el 509</label>
+        <label><input type="radio" name="zona" value="Otro lugar - domicilio con costo adicional (InDrive, DiDi, etc.)">Otro lugar</label>
+      </div>
+      <label for="dir">Apto / dirección</label>
+      <input id="dir" autocomplete="off" placeholder="Ej: Apto 1204">
+
+      <div id="domBox" class="row2" hidden>
+        <div><label for="domCobrado">Domicilio cobrado</label><input id="domCobrado" type="number" inputmode="numeric" min="0" step="500" placeholder="0"></div>
+        <div><label for="domCosto">Lo que pagamos</label><input id="domCosto" type="number" inputmode="numeric" min="0" step="500" placeholder="0"></div>
+      </div>
+
+      <div class="row2">
+        <div><label for="pago">Pago</label>
+          <select id="pago"><option>Efectivo</option><option>Nequi</option><option>Daviplata</option><option>Transferencia bancaria</option></select></div>
+        <div><label for="cel">Celular</label><input id="cel" type="tel" inputmode="numeric" autocomplete="off" placeholder="Opcional"></div>
+      </div>
+      <label for="viernes">Para el viernes</label>
+      <select id="viernes"></select>
+      <label class="check"><input type="checkbox" id="pagado"> Ya pagó</label>
+      <label for="notas">Notas</label>
+      <input id="notas" autocomplete="off" placeholder="Opcional">
+      <div class="total"><span>Total</span><span id="total">$11.000</span></div>
+    </div>
+  </section>
+
+  <section id="vSemana" hidden>
+    <div class="card">
+      <h2 id="semTitulo">Pedidos del viernes</h2>
+      <div class="stats">
+        <div><small>Bowls</small><span class="big" id="sBowls">–</span></div>
+        <div><small>Arepas</small><span class="big" id="sArepas">–</span></div>
+        <div><small>Chorizos</small><span class="big" id="sChorizos">–</span></div>
+      </div>
+      <div class="total" style="font-size:20px"><span>Ventas</span><span id="sTotal">–</span></div>
+      <div class="lista" id="lista"></div>
+      <div style="height:10px"></div>
+      <button class="btn" type="button" id="recargar" style="width:100%">Actualizar</button>
+    </div>
+  </section>
+</main>
+
+<div class="bar" id="bar" hidden><div class="in">
+  <button class="btn primary" type="button" id="guardar">Guardar pedido</button>
+</div></div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbw1DbVIKHfSuyCjNtUqcJNNDNO2zo9pH4ANLFmqkfueXnaX00ZOLQSq8grjSPECSbg/exec";
+const PRECIO = { bowls: 11000, chorizos: 3500 };
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
+const q = { bowls: 1, chorizos: 0 };
+let pin = "", pedidoId = nuevoId(), guardando = false;
+
+// ---------- almacenamiento del PIN (solo este celular) ----------
+function leerPin(){ try { return localStorage.getItem("juanchis_pin") || ""; } catch(e){ return ""; } }
+function guardarPin(v){ try { localStorage.setItem("juanchis_pin", v); } catch(e){} }
+function borrarPin(){ try { localStorage.removeItem("juanchis_pin"); } catch(e){} }
+
+// ---------- fechas (hora Colombia) ----------
+function ahoraBogota(){ const n = new Date(); return new Date(n.getTime() + n.getTimezoneOffset()*60000 - 5*3600000); }
+function nuevoId(){ const b = ahoraBogota(), p = (n) => String(n).padStart(2,"0"); return "S" + p(b.getMonth()+1) + p(b.getDate()) + "-" + Math.random().toString(36).slice(2,6).toUpperCase(); }
+const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function iso(d){ const p=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function llenarViernes(){
+  const b = ahoraBogota(), dow = b.getDay(), h = b.getHours();
+  const abierto = (dow >= 1 && dow <= 3) || (dow === 4 && h < 12);
+  let dias = (5 - dow + 7) % 7; if (!abierto && (dow === 4 || dow === 5)) dias += 7; if (dias === 0) dias = 7;
+  const sel = $("viernes"); sel.innerHTML = "";
+  // también permite el viernes de esta semana aunque ya cerró el horario (ella decide)
+  const opciones = new Set();
+  const esteViernes = (5 - dow + 7) % 7;
+  [esteViernes, dias, dias + 7].forEach(dd => opciones.add(dd));
+  [...opciones].sort((a,b)=>a-b).forEach(dd => {
+    const f = new Date(b); f.setDate(b.getDate() + dd);
+    const o = document.createElement("option"); o.value = iso(f);
+    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === dias ? " (normal)" : "");
+    if (dd === dias) o.selected = true; sel.appendChild(o);
+  });
+}
+
+// ---------- intérprete de lo dictado ----------
+const NUM = { "un":1,"una":1,"uno":1,"dos":2,"tres":3,"cuatro":4,"cinco":5,"seis":6,"siete":7,"ocho":8,"nueve":9,"diez":10,"once":11,"doce":12,"quince":15,"veinte":20 };
+function sinTildes(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function aNum(t){ return /^\d+$/.test(t) ? parseInt(t,10) : (NUM[t] || null); }
+function cantidadAntes(txt, palabras){
+  const re = new RegExp("(\\d+|" + Object.keys(NUM).join("|") + ")\\s+(?:\\w+\\s+)?(" + palabras + ")\\b");
+  const m = txt.match(re); return m ? aNum(m[1]) : null;
+}
+function titulo(s){ return s.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" "); }
+function interpretar(original){
+  const t = " " + sinTildes(original.toLowerCase()).replace(/[.,;:!?]/g," ").replace(/\s+/g," ") + " ";
+  const r = {};
+  // productos
+  const b = cantidadAntes(t, "bowls?|bowles|boles|bol|boul|bouls|tazon|tazones|porciones|porcion");
+  const ch = cantidadAntes(t, "chorizos?");
+  const ar = cantidadAntes(t, "arepas?");
+  if (b !== null) r.bowls = b; else if (ar !== null && ar % 5 === 0) r.bowls = ar / 5;
+  if (ch !== null) r.chorizos = ch; else if (/\bsin chorizo/.test(t)) r.chorizos = 0;
+  // zona
+  if (/compensar/.test(t)) r.zona = "Domicilio gratis - Compensar";
+  else if (/usatama/.test(t)) r.zona = "Domicilio gratis - Barrio Usatama";
+  else if (/samper|mendoza/.test(t)) r.zona = "Domicilio gratis - Barrio Samper Mendoza";
+  else if (/recoge|recoger|pasa por|viene por|509/.test(t)) r.zona = "Recoge en apto 509";
+  else if (/renova|edificio|torre/.test(t)) r.zona = "Domicilio gratis - Edificio Renova22";
+  else if (/indrive|didi|otro lugar|otra direccion|domicilio a/.test(t)) r.zona = "Otro lugar - domicilio con costo adicional (InDrive, DiDi, etc.)";
+  // apto / dirección
+  const apto = t.match(/\b(?:apartamento|apto|apt)\s*(\d{2,4})\b/);
+  if (apto && apto[1] !== "509") r.dir = "Apto " + apto[1];
+  const dirm = t.match(/\b(calle|carrera|cra|cl|avenida|av|diagonal|transversal)\s+[\w\s#-]{2,30}?(?=\s(?:paga|pago|celular|telefono|numero|ya)\b|\s*$)/);
+  if (dirm) r.dir = dirm[0].trim();
+  // pago
+  if (/nequi/.test(t)) r.pago = "Nequi"; else if (/davi ?plata/.test(t)) r.pago = "Daviplata";
+  else if (/transferencia|bancolombia/.test(t)) r.pago = "Transferencia bancaria"; else if (/efectivo|cash/.test(t)) r.pago = "Efectivo";
+  if (/ya (me )?pago|ya pagaron|pagado|ya consigno|ya transfirio/.test(t)) r.pagado = true;
+  // celular (10 dígitos que empiezan por 3)
+  const dig = t.replace(/(\d)\s+(?=\d)/g, "$1").match(/\b3\d{9}\b/);
+  if (dig) r.cel = dig[0];
+  // domicilio en dinero: "domicilio de 8 mil" / "domicilio 8000"
+  const dom = t.match(/domicilio (?:de |por |a )?(\d+)\s*(mil)?\b/);
+  if (dom) { const v = parseInt(dom[1],10) * (dom[2] ? 1000 : 1); if (v >= 1000) r.domCobrado = v; }
+  // nombre: "a nombre de X", "para X", "cliente X", "se llama X" o lo que va antes del primer número/producto
+  const tl = " " + original.toLowerCase().replace(/[.,;:!?]/g," ").replace(/\s+/g," ") + " ";
+  const L = "[a-zñáéíóúü]+";
+  const parada = "(?:\\d|un |una |uno |dos |tres |cuatro |cinco |seis |siete |ocho |nueve |diez |bowl|bol|chorizo|arepa|compensar|usatama|samper|renova|nequi|daviplata|efectivo|celular|tel[eé]fono|n[uú]mero|para el|pide|quiere|viene|necesita|lleva|va |en |de la|del |otro lugar|apartamento|apto)";
+  let nm = tl.match(new RegExp("(?:^|\\s)(?:a nombre de|para|cliente|se llama)\\s+(" + L + "(?: " + L + "){0,3}?)\\s+(?=" + parada + ")"));
+  if (!nm) nm = tl.match(new RegExp("^\\s*(" + L + "(?: " + L + "){0,3}?)\\s+(?=" + parada + ")"));
+  if (nm) { const n = nm[1].trim(); if (!/^(hola|buenas|pedido|anota|apunta)$/.test(n)) r.nombre = titulo(n); }
+  return r;
+}
+function aplicar(r){
+  const llenos = [];
+  if (r.nombre) { $("nombre").value = r.nombre; llenos.push("nombre"); }
+  if (r.bowls != null) { q.bowls = r.bowls; llenos.push(r.bowls + " bowl(s)"); }
+  if (r.chorizos != null) { q.chorizos = r.chorizos; llenos.push(r.chorizos + " chorizo(s)"); }
+  if (r.zona) { document.querySelectorAll('input[name="zona"]').forEach(i => i.checked = (i.value === r.zona)); llenos.push("entrega"); }
+  if (r.dir) { $("dir").value = r.dir; llenos.push("dirección"); }
+  if (r.pago) { $("pago").value = r.pago; llenos.push("pago"); }
+  if (r.pagado) { $("pagado").checked = true; llenos.push("ya pagó"); }
+  if (r.cel) { $("cel").value = r.cel; llenos.push("celular"); }
+  if (r.domCobrado) { $("domCobrado").value = r.domCobrado; llenos.push("domicilio"); }
+  render();
+  mostrar(llenos.length ? "info" : "err", llenos.length
+    ? "Llené: " + llenos.join(", ") + ". Revisa abajo y toca Guardar."
+    : "No entendí el pedido. Intenta de nuevo o llénalo a mano.");
+}
+
+// ---------- voz ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, escuchando = false;
+function iniciarVoz(){
+  if (!SR) { mostrar("info", "Este navegador no tiene dictado. Toca el cuadro de texto y usa el micrófono del teclado."); $("dictado").focus(); return; }
+  if (escuchando) { rec.stop(); return; }
+  rec = new SR(); rec.lang = "es-CO"; rec.interimResults = true; rec.continuous = false;
+  let final = "";
+  rec.onresult = (ev) => {
+    let tmp = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      if (ev.results[i].isFinal) final += ev.results[i][0].transcript + " "; else tmp += ev.results[i][0].transcript;
+    }
+    $("dictado").value = (final + tmp).trim();
+  };
+  rec.onerror = (ev) => { mostrar("err", ev.error === "not-allowed" ? "Permite el micrófono para dictar." : "No te escuché bien, intenta otra vez."); };
+  rec.onend = () => { escuchando = false; $("mic").classList.remove("on"); $("micTxt").textContent = "Tocar y hablar";
+    if ($("dictado").value.trim()) aplicar(interpretar($("dictado").value)); };
+  rec.start(); escuchando = true; $("mic").classList.add("on"); $("micTxt").textContent = "Escuchando… toca para terminar";
+}
+
+// ---------- formulario ----------
+function zona(){ return document.querySelector('input[name="zona"]:checked').value; }
+function render(){
+  $("q-bowls").textContent = q.bowls; $("q-chorizos").textContent = q.chorizos;
+  const otro = zona().startsWith("Otro lugar");
+  $("domBox").hidden = !otro;
+  const dom = otro ? (Number($("domCobrado").value) || 0) : 0;
+  $("total").textContent = fmt(q.bowls*PRECIO.bowls + q.chorizos*PRECIO.chorizos + dom);
+}
+function mostrar(tipo, html){ const m = $("msg"); m.className = "msg " + tipo; m.innerHTML = html; }
+function limpiar(){
+  q.bowls = 1; q.chorizos = 0; ["nombre","dir","cel","notas","dictado","domCobrado","domCosto"].forEach(i => $(i).value = "");
+  $("pago").value = "Efectivo"; $("pagado").checked = false;
+  document.querySelectorAll('input[name="zona"]').forEach((i, k) => i.checked = k === 0);
+  pedidoId = nuevoId(); llenarViernes(); render();
+}
+async function guardar(){
+  if (guardando) return;
+  if (!$("nombre").value.trim()) { mostrar("err", "Falta el nombre del cliente."); $("nombre").focus(); return; }
+  if (q.bowls + q.chorizos === 0) { mostrar("err", "Agrega al menos un bowl o un chorizo."); return; }
+  const otro = zona().startsWith("Otro lugar");
+  const datos = {
+    modo: "sandra", pin, id: pedidoId, nombre: $("nombre").value.trim(), celular: $("cel").value.trim(),
+    entrega: zona(), direccion: $("dir").value.trim(), pago: $("pago").value, bowls: q.bowls, chorizos: q.chorizos,
+    notas: [$("notas").value.trim(), $("dictado").value.trim() ? "Dictado: " + $("dictado").value.trim() : ""].filter(Boolean).join(" · "),
+    viernes: $("viernes").value, pagado: $("pagado").checked, estado: "Confirmado",
+    domCobrado: otro ? Number($("domCobrado").value) || 0 : 0, domCosto: otro ? Number($("domCosto").value) || 0 : 0
+  };
+  guardando = true; $("guardar").disabled = true; $("guardar").textContent = "Guardando…";
+  try {
+    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(datos) });
+    const j = await r.json();
+    if (j.ok) {
+      mostrar("ok", "<b>✓ Guardado</b> " + datos.nombre + ": " + q.bowls + " bowl(s), " + q.chorizos + " chorizo(s) · " + fmt(j.total) + " · " + j.id);
+      limpiar(); window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (/PIN/.test(j.error || "")) { borrarPin(); mostrar("err", "El PIN ya no es válido. Vuelve a entrar."); setTimeout(() => location.reload(), 1500); }
+    else mostrar("err", "No se guardó: " + (j.error || "error desconocido"));
+  } catch (e) {
+    mostrar("err", "No hay conexión. Revisa el internet y vuelve a tocar Guardar (no se duplica).");
+  } finally { guardando = false; $("guardar").disabled = false; $("guardar").textContent = "Guardar pedido"; }
+}
+
+// ---------- pedidos del viernes ----------
+async function cargarSemana(){
+  $("lista").innerHTML = '<p class="hint">Cargando…</p>';
+  try {
+    const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(pin));
+    const j = await r.json();
+    if (!j.ok) { $("lista").innerHTML = '<p class="hint">' + (j.error || "Error") + "</p>"; return; }
+    const f = new Date(j.viernes + "T12:00:00");
+    $("semTitulo").textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()];
+    $("sBowls").textContent = j.bowls; $("sArepas").textContent = j.arepas; $("sChorizos").textContent = j.chorizos; $("sTotal").textContent = fmt(j.total);
+    $("lista").innerHTML = j.pedidos.length ? "" : '<p class="hint">Aún no hay pedidos para ese viernes.</p>';
+    j.pedidos.forEach(p => {
+      const d = document.createElement("div"); d.className = "p";
+      const zonaCorta = String(p.entrega).replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,"");
+      d.innerHTML = "<b></b> · " + p.bowls + " bowl(s)" + (p.chorizos ? ", " + p.chorizos + " chorizo(s)" : "") + "<br><span class='hint'></span>" +
+        (p.origen === "Sandra" ? "<span class='tag s'>Sandra</span>" : "<span class='tag'>Página</span>") +
+        (p.pagado ? "<span class='tag pg'>Pagado</span>" : "") + "<span class='tag'></span>";
+      d.querySelector("b").textContent = p.nombre;
+      d.querySelector(".hint").textContent = zonaCorta + (p.direccion ? " · " + p.direccion : "");
+      d.querySelectorAll(".tag")[d.querySelectorAll(".tag").length - 1].textContent = p.estado;
+      $("lista").appendChild(d);
+    });
+  } catch (e) { $("lista").innerHTML = '<p class="hint">Sin conexión.</p>'; }
+}
+
+// ---------- arranque ----------
+function vista(cual){
+  const nuevo = cual === "nuevo";
+  $("vNuevo").hidden = !nuevo; $("vSemana").hidden = nuevo; $("bar").hidden = !nuevo;
+  $("tNuevo").setAttribute("aria-selected", nuevo); $("tSemana").setAttribute("aria-selected", !nuevo);
+  if (!nuevo) cargarSemana();
+}
+async function entrar(v){
+  const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(v)).then(x => x.json()).catch(() => ({ ok: false, error: "Sin conexión" }));
+  return r.ok ? true : (r.error || "PIN incorrecto");
+}
+async function init(){
+  llenarViernes(); render();
+  document.querySelectorAll(".step button").forEach(b => b.addEventListener("click", () => { q[b.dataset.k] = Math.max(0, q[b.dataset.k] + Number(b.dataset.d)); render(); }));
+  document.querySelectorAll('input[name="zona"], #domCobrado').forEach(i => i.addEventListener("input", render));
+  $("mic").addEventListener("click", iniciarVoz);
+  $("interpretar").addEventListener("click", () => aplicar(interpretar($("dictado").value)));
+  $("guardar").addEventListener("click", guardar);
+  $("tNuevo").addEventListener("click", () => vista("nuevo"));
+  $("tSemana").addEventListener("click", () => vista("semana"));
+  $("recargar").addEventListener("click", cargarSemana);
+  $("salir").addEventListener("click", () => { borrarPin(); location.reload(); });
+  pin = leerPin();
+  if (pin) { $("app").hidden = false; $("bar").hidden = false; return; }
+  $("pinBox").hidden = false;
+  $("pinOk").addEventListener("click", async () => {
+    const v = $("pin").value.trim(); if (!v) return;
+    $("pinOk").disabled = true; $("pinOk").textContent = "Verificando…";
+    const r = await entrar(v);
+    $("pinOk").disabled = false; $("pinOk").textContent = "Entrar";
+    if (r === true) { pin = v; guardarPin(v); $("pinBox").hidden = true; $("app").hidden = false; $("bar").hidden = false; }
+    else { const m = $("pinMsg"); m.className = "msg err"; m.textContent = r; }
+  });
+}
+init();
+</script>
+</body>
+</html>

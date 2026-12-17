@@ -60,3 +60,20 @@ En 1–2 minutos queda en: **https://89lms03-bit.github.io/arepas-juanchis/**
 
 - Abierto: **lunes 00:00 a jueves 12:00** (hora Colombia) → entrega el viernes de esa semana.
 - Fuera de ese horario el cliente igual puede pedir; queda para el siguiente viernes y la hoja lo marca en **Fuera de horario**.
+
+## Módulo de Sandra (pedidos directos)
+
+Página: **https://89lms03-bit.github.io/arepas-juanchis/sandra/** (no aparece en buscadores).
+
+- Pide un **PIN** la primera vez (se guarda en ese celular). El PIN vive en *Apps Script → Configuración del proyecto → Propiedades de script → `PIN_SANDRA`*; ahí se cambia.
+- **Dictado por voz**: toca el micrófono y di el pedido, p. ej. *"Sandra Casallas, dos bowls y un chorizo, Compensar, paga con Nequi, celular 320 561 2270"*. La página llena el formulario; se revisa y se toca **Guardar**.
+- También se puede llenar a mano, elegir el viernes, marcar *Ya pagó* y poner domicilio cobrado/pagado.
+- Los pedidos entran a la hoja con estado **Confirmado** y origen **Sandra**, sin abrir WhatsApp ni enviar correo.
+- Pestaña **Pedidos del viernes**: bowls, arepas y chorizos a preparar y la lista de pedidos.
+- Para instalarla como app: en el celular, menú del navegador → **Agregar a pantalla de inicio**.
+
+## Contabilidad
+
+- **Compras**: arepas (cantidad = número de arepas), paquete de bowls (cantidad = bowls del paquete, ej. 50), chorizos, domicilio de insumos (lo que pagas para que te traigan las arepas).
+- **Pedidos → V / W**: domicilio cobrado al cliente / lo que pagaste por llevarlo.
+- **Parámetros**: costo por arepa ($1.000) y costo por chorizo; el costo del bowl se calcula solo con el último paquete de bowls.
