@@ -77,3 +77,11 @@ Página: **https://89lms03-bit.github.io/arepas-juanchis/sandra/** (no aparece e
 - **Compras**: arepas (cantidad = número de arepas), paquete de bowls (cantidad = bowls del paquete, ej. 50), chorizos, domicilio de insumos (lo que pagas para que te traigan las arepas).
 - **Pedidos → V / W**: domicilio cobrado al cliente / lo que pagaste por llevarlo.
 - **Parámetros**: costo por arepa ($1.000) y costo por chorizo; el costo del bowl se calcula solo con el último paquete de bowls.
+
+## App instalable para clientes
+
+- La página de pedidos es una **app instalable** (PWA): ícono "Juanchis" en la pantalla de inicio, abre sin barra del navegador y carga aunque la señal esté mala.
+  - Android (Chrome): aparece el aviso **Instalar la app de Juanchis**.
+  - iPhone (Safari): Compartir → **Agregar a inicio**.
+- **Memoria del cliente** (solo en su celular): después del primer pedido saluda por el nombre, deja listos sus datos y ofrece **Repetir mi último pedido**. Botón "No soy yo" para borrarlos.
+- Archivos: `manifest.json`, `sw.js`, `img/icono-*.png`.

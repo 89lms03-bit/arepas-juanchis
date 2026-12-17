@@ -10,6 +10,12 @@
 <meta property="og:image" content="https://89lms03-bit.github.io/arepas-juanchis/img/arepas.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#09366B">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/icono-192.png">
+<link rel="icon" type="image/png" href="img/icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Juanchis">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Roboto+Slab:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -59,6 +65,18 @@ textarea{min-height:70px;resize:vertical}
 .ok{display:none;background:#DDF3E6;color:#14532F;border-radius:18px;padding:14px 16px;margin-bottom:16px;font-weight:500}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .foot{font-size:14px;color:var(--muted);text-align:center;margin-top:8px}
+.hola{background:#fff;border:2px solid var(--brown);border-radius:22px;padding:16px;margin-bottom:16px}
+.hola b.saludo{display:block;font-family:'Alfa Slab One',serif;font-weight:400;font-size:24px;margin-bottom:4px}
+.hola .ult{color:var(--muted);font-size:15px;margin-bottom:10px}
+.repetir{width:100%;min-height:50px;border-radius:14px;border:0;background:var(--clay);color:#fff;font:700 17px 'DM Sans',sans-serif;cursor:pointer}
+.olvidar{background:none;border:0;color:var(--muted);text-decoration:underline;font:500 14px 'DM Sans',sans-serif;margin-top:8px;cursor:pointer;padding:6px 0}
+.instalar{display:flex;align-items:center;gap:12px;background:var(--brown);color:#fff;border-radius:18px;padding:12px 14px;margin-bottom:16px}
+.instalar img{width:44px;height:44px;border-radius:10px;background:var(--cream);flex:none}
+.instalar div{flex:1;font-size:14px;line-height:1.35}
+.instalar b{display:block;font-size:16px;color:var(--corn)}
+.instalar button{border:0;border-radius:12px;min-height:44px;padding:0 14px;font:700 15px 'DM Sans',sans-serif;cursor:pointer}
+.instalar .si{background:var(--corn);color:var(--brown)}
+.instalar .no{background:transparent;color:#fff;font-size:22px;padding:0 8px}
 </style>
 </head>
 <body>
@@ -67,6 +85,20 @@ textarea{min-height:70px;resize:vertical}
   <div class="brand">Las arepas de</div>
   <h1>Juanchis</h1>
   <p class="sub">Arma tu pedido y envíalo por WhatsApp en un toque. Pedidos de lunes a jueves hasta las 12 m; despachamos los viernes con <b>domicilio gratis</b> en Compensar, Edificio Renova22, barrio Usatama y barrio Samper Mendoza. Otros lugares: costo adicional vía InDrive, DiDi, etc.</p>
+
+  <div class="instalar" id="instalar" hidden>
+    <img src="img/icono-192.png" alt="">
+    <div><b>Instala la app de Juanchis</b><span id="instalar-txt">Pide más rápido desde tu pantalla de inicio.</span></div>
+    <button type="button" class="si" id="instalar-si">Instalar</button>
+    <button type="button" class="no" id="instalar-no" aria-label="Cerrar">×</button>
+  </div>
+
+  <div class="hola" id="hola" hidden>
+    <b class="saludo" id="hola-txt">¡Hola!</b>
+    <div class="ult" id="hola-ult"></div>
+    <button type="button" class="repetir" id="repetir">Repetir mi último pedido</button>
+    <button type="button" class="olvidar" id="olvidar">No soy yo · borrar mis datos de este celular</button>
+  </div>
 
   <div id="status" class="status" role="status"></div>
 
@@ -255,6 +287,71 @@ function registrar(){
   ok.style.display = "block";
   ok.innerHTML = `<b>¡Pedido ${pedidoId} registrado!</b><br>Se abrió WhatsApp con tu pedido: solo dale <b>Enviar</b> para confirmarlo. Te respondemos por ahí.`;
 }));
+// ---------- memoria del cliente (solo en este celular) ----------
+const MEM = "juanchis_cliente", ULT = "juanchis_ultimo";
+function leer(k){ try { return JSON.parse(localStorage.getItem(k) || "null"); } catch(e){ return null; } }
+function escribir(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function borrar(k){ try { localStorage.removeItem(k); } catch(e){} }
+function zonaCorta(v){ return String(v || "").replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,""); }
+function ponerEntrega(v){ let hubo = false; document.querySelectorAll('input[name="entrega"]').forEach(i => { i.checked = i.value === v; hubo = hubo || i.checked; }); if (!hubo) document.querySelector('input[name="entrega"]').checked = true; }
+function guardarCliente(){
+  escribir(MEM, { nombre: $("nombre").value.trim(), cel: $("cel").value.trim(), entrega: entregaSel(), dir: $("dir").value.trim(), pago: $("pago").value });
+  escribir(ULT, { bowl: q.bowl, chorizo: q.chorizo, entrega: entregaSel(), dir: $("dir").value.trim(), pago: $("pago").value, fecha: Date.now() });
+}
+function cargarCliente(){
+  const c = leer(MEM), u = leer(ULT);
+  if (!c || !c.nombre) return;
+  $("nombre").value = c.nombre; $("cel").value = c.cel || ""; $("dir").value = c.dir || "";
+  if (c.pago) $("pago").value = c.pago; if (c.entrega) ponerEntrega(c.entrega);
+  $("hola").hidden = false;
+  $("hola-txt").textContent = "¡Hola, " + c.nombre.split(" ")[0] + "!";
+  if (u && (u.bowl || u.chorizo)) {
+    const partes = [];
+    if (u.bowl) partes.push(u.bowl + " bowl" + (u.bowl === 1 ? "" : "s"));
+    if (u.chorizo) partes.push(u.chorizo + " chorizo" + (u.chorizo === 1 ? "" : "s"));
+    $("hola-ult").textContent = "Tu último pedido: " + partes.join(" y ") + " · " + zonaCorta(u.entrega) + (u.dir ? " (" + u.dir + ")" : "");
+  } else { $("hola-ult").textContent = "Ya tenemos tus datos listos. Solo elige cuánto quieres."; $("repetir").hidden = true; }
+}
+$("repetir").addEventListener("click", () => {
+  const u = leer(ULT); if (!u) return;
+  q.bowl = u.bowl || 0; q.chorizo = u.chorizo || 0;
+  if (u.entrega) ponerEntrega(u.entrega); if (u.dir) $("dir").value = u.dir; if (u.pago) $("pago").value = u.pago;
+  cambio();
+  $("repetir").textContent = "✓ Listo. Revisa y toca Enviar";
+  setTimeout(() => { $("repetir").textContent = "Repetir mi último pedido"; }, 4000);
+  document.querySelector(".summary").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+$("olvidar").addEventListener("click", () => {
+  borrar(MEM); borrar(ULT);
+  ["nombre","cel","dir","notas"].forEach(i => $(i).value = "");
+  $("pago").value = "Efectivo"; ponerEntrega(""); q.bowl = 1; q.chorizo = 0;
+  $("hola").hidden = true; cambio();
+});
+["wa","mail"].forEach(id => $(id).addEventListener("click", () => { if (enviado) guardarCliente(); }));
+
+// ---------- app instalable ----------
+const esApp = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+let promptInstalar = null;
+function puedeMostrarInstalar(){ try { return !esApp && !localStorage.getItem("juanchis_no_instalar"); } catch(e){ return !esApp; } }
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault(); promptInstalar = ev;
+  if (puedeMostrarInstalar()) $("instalar").hidden = false;
+});
+if (esIOS && puedeMostrarInstalar()) {
+  $("instalar").hidden = false; $("instalar-si").hidden = true;
+  $("instalar-txt").textContent = "En Safari toca Compartir y luego \"Agregar a inicio\".";
+}
+$("instalar-si").addEventListener("click", async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt(); await promptInstalar.userChoice.catch(() => null);
+  promptInstalar = null; $("instalar").hidden = true;
+});
+$("instalar-no").addEventListener("click", () => { $("instalar").hidden = true; try { localStorage.setItem("juanchis_no_instalar", "1"); } catch(e){} });
+window.addEventListener("appinstalled", () => { $("instalar").hidden = true; });
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
+cargarCliente();
 render();
 </script>
 </body>
