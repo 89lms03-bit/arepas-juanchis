@@ -273,22 +273,44 @@ function aplicar(r){
 // ---------- voz ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, escuchando = false;
+const IDIOMAS = ["es-CO", "es-419", "es-ES", "es-MX"];
+const esStandaloneIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && (window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches);
+let idiomaIdx = 0, textoDictado = "", huboError = false;
+function usarTeclado(motivo){
+  mostrar("info", motivo + "<br><b>Usa el micrófono del teclado:</b> toca el cuadro de abajo, toca el 🎤 del teclado, dicta el pedido y luego toca <b>Llenar el pedido con este texto</b>.");
+  $("dictado").focus();
+}
 function iniciarVoz(){
-  if (!SR) { mostrar("info", "Este navegador no tiene dictado. Toca el cuadro de texto y usa el micrófono del teclado."); $("dictado").focus(); return; }
-  if (escuchando) { rec.stop(); return; }
-  rec = new SR(); rec.lang = "es-CO"; rec.interimResults = true; rec.continuous = false;
-  let final = "";
+  if (!SR || esStandaloneIOS) { usarTeclado(esStandaloneIOS ? "En iPhone el dictado no funciona dentro de la app instalada." : "Este navegador no tiene dictado."); return; }
+  if (escuchando) { try { rec.stop(); } catch(e){} return; }
+  textoDictado = ""; huboError = false;
+  rec = new SR(); rec.lang = IDIOMAS[idiomaIdx]; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
   rec.onresult = (ev) => {
-    let tmp = "";
-    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      if (ev.results[i].isFinal) final += ev.results[i][0].transcript + " "; else tmp += ev.results[i][0].transcript;
-    }
-    $("dictado").value = (final + tmp).trim();
+    // se rearma todo el texto en cada evento: evita palabras repetidas en Android
+    let txt = "";
+    for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + " ";
+    textoDictado = txt.replace(/\s+/g, " ").trim();
+    $("dictado").value = textoDictado;
   };
-  rec.onerror = (ev) => { mostrar("err", ev.error === "not-allowed" ? "Permite el micrófono para dictar." : "No te escuché bien, intenta otra vez."); };
-  rec.onend = () => { escuchando = false; $("mic").classList.remove("on"); $("micTxt").textContent = "Tocar y hablar";
-    if ($("dictado").value.trim()) aplicar(interpretar($("dictado").value)); };
-  rec.start(); escuchando = true; $("mic").classList.add("on"); $("micTxt").textContent = "Escuchando… toca para terminar";
+  rec.onerror = (ev) => {
+    huboError = true;
+    const e = ev.error;
+    if (e === "language-not-supported" && idiomaIdx < IDIOMAS.length - 1) { idiomaIdx++; setTimeout(iniciarVoz, 200); return; }
+    if (e === "no-speech") mostrar("err", "No escuché nada. Toca el micrófono y empieza a hablar enseguida, cerca del celular. (código: no-speech)");
+    else if (e === "aborted") mostrar("info", "Dictado detenido. (código: aborted)");
+    else if (e === "not-allowed" || e === "service-not-allowed") usarTeclado("El navegador no tiene permiso para usar el micrófono. Revisa: Ajustes del navegador → Configuración de sitios → Micrófono → Permitir para esta página. (código: " + e + ")");
+    else if (e === "network") usarTeclado("El dictado del navegador necesita conexión con el servicio de voz de Google y no la tuvo. (código: network)");
+    else if (e === "audio-capture") usarTeclado("No se encontró micrófono o lo está usando otra app (por ejemplo una llamada o WhatsApp). (código: audio-capture)");
+    else usarTeclado("El dictado del navegador falló. (código: " + e + ")");
+  };
+  rec.onend = () => {
+    escuchando = false; $("mic").classList.remove("on"); $("micTxt").textContent = "Tocar y hablar";
+    if (textoDictado) aplicar(interpretar(textoDictado));
+    else if (!huboError) mostrar("err", "No escuché nada. Toca el micrófono, habla y toca otra vez para terminar.");
+  };
+  try { rec.start(); } catch (e) { usarTeclado("No se pudo iniciar el dictado. (" + e.message + ")"); return; }
+  escuchando = true; $("mic").classList.add("on"); $("micTxt").textContent = "Escuchando… toca para terminar";
+  mostrar("info", "Habla ahora. Cuando termines, toca el botón otra vez.");
 }
 
 // ---------- formulario ----------
