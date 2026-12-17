@@ -125,6 +125,8 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
         <label><input type="radio" name="zona" value="Domicilio gratis - Barrio Usatama">Usatama</label>
         <label><input type="radio" name="zona" value="Domicilio gratis - Barrio Samper Mendoza">Samper Mendoza</label>
         <label><input type="radio" name="zona" value="Recoge en apto 509">Recoge en el 509</label>
+        <label><input type="radio" name="zona" value="Fusagasugá - con nuestra distribuidora">Fusagasugá</label>
+        <label><input type="radio" name="zona" value="La Calera - con nuestra distribuidora">La Calera</label>
         <label><input type="radio" name="zona" value="Otro lugar - domicilio con costo adicional (InDrive, DiDi, etc.)">Otro lugar</label>
       </div>
       <label for="dir">Apto / dirección</label>
@@ -223,7 +225,9 @@ function interpretar(original){
   if (b !== null) r.bowls = b; else if (ar !== null && ar % 5 === 0) r.bowls = ar / 5;
   if (ch !== null) r.chorizos = ch; else if (/\bsin chorizo/.test(t)) r.chorizos = 0;
   // zona
-  if (/compensar/.test(t)) r.zona = "Domicilio gratis - Compensar";
+  if (/fusa|fusagasuga/.test(t)) r.zona = "Fusagasugá - con nuestra distribuidora";
+  else if (/calera/.test(t)) r.zona = "La Calera - con nuestra distribuidora";
+  else if (/compensar/.test(t)) r.zona = "Domicilio gratis - Compensar";
   else if (/usatama/.test(t)) r.zona = "Domicilio gratis - Barrio Usatama";
   else if (/samper|mendoza/.test(t)) r.zona = "Domicilio gratis - Barrio Samper Mendoza";
   else if (/recoge|recoger|pasa por|viene por|509/.test(t)) r.zona = "Recoge en apto 509";
@@ -368,10 +372,10 @@ async function cargarSemana(){
     $("lista").innerHTML = j.pedidos.length ? "" : '<p class="hint">Aún no hay pedidos para ese viernes.</p>';
     j.pedidos.forEach(p => {
       const d = document.createElement("div"); d.className = "p";
-      const zonaCorta = String(p.entrega).replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,"");
+      const zonaCorta = String(p.entrega).replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,"").replace(/ - con nuestra distribuidora$/,"");
       d.innerHTML = "<b></b> · " + p.bowls + " bowl(s)" + (p.chorizos ? ", " + p.chorizos + " chorizo(s)" : "") + "<br><span class='hint'></span>" +
         (p.origen === "Sandra" ? "<span class='tag s'>Sandra</span>" : "<span class='tag'>Página</span>") +
-        (p.pagado ? "<span class='tag pg'>Pagado</span>" : "") + "<span class='tag'></span>";
+        (p.vendedora ? "<span class='tag s'>" + String(p.vendedora).replace(/[<>&]/g, "") + "</span>" : "") + (p.pagado ? "<span class='tag pg'>Pagado</span>" : "") + "<span class='tag'></span>";
       d.querySelector("b").textContent = p.nombre;
       d.querySelector(".hint").textContent = zonaCorta + (p.direccion ? " · " + p.direccion : "");
       d.querySelectorAll(".tag")[d.querySelectorAll(".tag").length - 1].textContent = p.estado;

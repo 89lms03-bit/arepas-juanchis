@@ -35,7 +35,7 @@ const NOTIFICAR_POR_CORREO = true; // te llega un correo por cada pedido nuevo
 const COLS = ['ID', 'Fecha pedido', 'Viernes de entrega', 'Nombre', 'Celular', 'Entrega', 'Dirección / apto',
   'Forma de pago', 'Bowls', 'Chorizos', 'Valor bowls', 'Valor chorizos', 'Total venta',
   'Costo bowls', 'Costo chorizos', 'Costo total', 'Ganancia', 'Estado', 'Pagado', 'Notas', 'Fuera de horario',
-  'Domicilio cobrado', 'Costo domicilio', 'Origen'];
+  'Domicilio cobrado', 'Costo domicilio', 'Origen', 'Vendedora', 'Nos paga la vendedora', 'Ganancia vendedora'];
 
 // ======================= CONFIGURACIÓN INICIAL =======================
 function configurar() {
@@ -188,28 +188,34 @@ function doPost(e) {
     const domCobrado = manual ? num_(d.domCobrado) : 0;
     const domCosto = manual ? num_(d.domCosto) : 0;
 
-    const vB = bowls * precioBowl, vC = chorizos * precioChorizo;
+    // ¿La zona la atiende una vendedora (Fusagasugá, La Calera…)? → precios de esa zona y su margen
+    const vend = vendedoraPorZona_(ss, d.entrega);
+    const pB = vend ? vend.clienteBowl || precioBowl : precioBowl;
+    const pC = vend ? vend.clienteChorizo || precioChorizo : precioChorizo;
+    const vB = bowls * pB, vC = chorizos * pC;
     const cB = bowls * costoBowl, cC = chorizos * costoChorizo;
+    const nosPaga = vend ? bowls * vend.bowl + chorizos * vend.chorizo : 0;
+    const ganVend = vend ? (vB + vC) - nosPaga : 0;
     ped.appendRow([
       id, ahora, entrega.fecha, nombre, "'" + txt_(d.celular, 20), txt_(d.entrega, 80), txt_(d.direccion, 120),
       txt_(d.pago, 30), bowls, chorizos, vB, vC, vB + vC, cB, cC, cB + cC, 0,
       estado, pagado, txt_(d.notas, 300), entrega.fueraDeHorario ? 'Sí' : '', domCobrado, domCosto,
-      manual ? 'Sandra' : 'Página'
+      manual ? 'Sandra' : 'Página', vend ? vend.nombre : '', nosPaga, ganVend
     ]);
     const fila = ped.getLastRow();
     ped.getRange(fila, 19).insertCheckboxes();
     if (pagado) ped.getRange(fila, 19).setValue(true);
-    // Ganancia = venta + domicilio cobrado - costo producto - costo domicilio
-    ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}`));
+    // Ganancia nuestra = venta + domicilio cobrado - costo producto - costo domicilio - ganancia de la vendedora
+    ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}-AA${fila}`));
 
     if (NOTIFICAR_POR_CORREO && !manual) {
       try {
         MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
           `Nuevo pedido ${id} · ${nombre} · $${(vB + vC).toLocaleString('es-CO')}`,
-          `${bowls} bowl(s), ${chorizos} chorizo(s)\nEntrega: ${d.entrega} ${d.direccion || ''}\nCelular: ${d.celular}\nPago: ${d.pago}\nNotas: ${d.notas || '-'}\n\nHoja: ${ss.getUrl()}`);
+          `${bowls} bowl(s), ${chorizos} chorizo(s)${vend ? '\nVendedora: ' + vend.nombre + ' (nos paga $' + nosPaga.toLocaleString('es-CO') + ')' : ''}\nEntrega: ${d.entrega} ${d.direccion || ''}\nCelular: ${d.celular}\nPago: ${d.pago}\nNotas: ${d.notas || '-'}\n\nHoja: ${ss.getUrl()}`);
       } catch (err) { /* si falla el correo, el pedido igual queda guardado */ }
     }
-    return salida_({ ok: true, id: id, total: vB + vC,
+    return salida_({ ok: true, id: id, total: vB + vC, vendedora: vend ? vend.nombre : '',
       viernes: Utilities.formatDate(entrega.fecha, ZONA, 'yyyy-MM-dd') });
   } catch (err) {
     return salida_({ ok: false, error: String(err) });
@@ -231,12 +237,12 @@ function doGet(e) {
   const lista = [];
   let bowls = 0, chorizos = 0, total = 0;
   if (ult >= 2) {
-    ped.getRange(2, 1, ult - 1, 24).getValues().forEach(r => {
+    ped.getRange(2, 1, ult - 1, 25).getValues().forEach(r => {
       const v = r[2] instanceof Date ? Utilities.formatDate(r[2], ZONA, 'yyyy-MM-dd') : '';
       if (v !== objetivo || r[17] === 'Cancelado') return;
       bowls += Number(r[8]) || 0; chorizos += Number(r[9]) || 0; total += Number(r[12]) || 0;
       lista.push({ id: r[0], nombre: r[3], bowls: r[8], chorizos: r[9], entrega: r[5], direccion: r[6],
-        estado: r[17], pagado: r[18] === true, origen: r[23] || 'Página' });
+        estado: r[17], pagado: r[18] === true, origen: r[23] || 'Página', vendedora: r[24] || '' });
     });
   }
   return salida_({ ok: true, viernes: objetivo, pedidos: lista, bowls: bowls, arepas: bowls * 5, chorizos: chorizos, total: total });
@@ -266,6 +272,21 @@ function viernesElegido_(txt) {
   if (Utilities.formatDate(f, ZONA, 'u') !== '5' || dias < -1 || dias > 35) return null;
   return f;
 }
+function sinTildes_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+// Busca en la pestaña Vendedoras la zona que aparece en el texto de entrega
+function vendedoraPorZona_(ss, entrega) {
+  const h = ss.getSheetByName('Vendedoras');
+  if (!h || h.getLastRow() < 2) return null;
+  const e = sinTildes_(entrega);
+  const filas = h.getRange(2, 1, h.getLastRow() - 1, 8).getValues();
+  for (const r of filas) {
+    const zona = sinTildes_(r[0]);
+    if (!zona || r[7] === false) continue;
+    if (e.indexOf(zona) >= 0) return { zona: r[0], nombre: String(r[1] || r[0]), bowl: Number(r[3]) || 0, chorizo: Number(r[4]) || 0,
+      clienteBowl: Number(r[5]) || 0, clienteChorizo: Number(r[6]) || 0 };
+  }
+  return null;
+}
 function num_(v) { const n = Math.round(Number(v)); return isFinite(n) && n >= 0 && n < 1000000 ? n : 0; }
 function hoja_(ss, nombre) { return ss.getSheetByName(nombre) || ss.insertSheet(nombre); }
 function estiloEncabezado_(r) { r.setBackground('#09366B').setFontColor('#FFFFFF').setFontWeight('bold'); }
@@ -281,23 +302,37 @@ function actualizarContabilidad() {
   const NAVYc = '#09366B', YELc = '#FFC753', MON = '$#,##0';
 
   // --- Compras (insumos y domicilios de insumos) ---
+  // Compras: Fecha | Tipo | Cantidad | Valor pagado (solo si varía) | Valor total (auto) | Valor unitario (auto)
   let c = ss.getSheetByName('Compras');
-  if (!c) {
-    c = ss.insertSheet('Compras');
-    c.getRange('A1:E1').setValues([['Fecha', 'Tipo', 'Descripción', 'Cantidad (unidades)', 'Valor total']]);
-    c.getRange('G1:H1').setValues([['Proveedor', 'Notas']]);
+  if (!c) c = ss.insertSheet('Compras');
+  if (String(c.getRange('C1').getValue()) === 'Descripción') {
+    // versión anterior: pasar Cantidad (D) y Valor total (E) a las columnas nuevas, sin perder datos
+    const n = Math.max(c.getLastRow() - 1, 0);
+    const viejos = n ? c.getRange(2, 1, n, 8).getValues() : [];
+    c.getRange('A:H').clearDataValidations();
+    c.clear();
+    if (n) c.getRange(2, 1, n, 4).setValues(viejos.map(r => {
+      const tipo = r[1], cant = r[3], total = r[4];
+      const automatico = (tipo === 'Arepas' || tipo === 'Chorizos');
+      return [r[0], tipo, cant, automatico ? '' : total];   // arepas y chorizos se calculan solos
+    }));
   }
-  c.getRange('F1').setFormula(fx_('={"Valor unitario";ARRAYFORMULA(IF(D2:D="","",IF(D2:D=0,E2:E,E2:E/D2:D)))}'));
-  estiloEncabezado_(c.getRange('A1:H1'));
+  c.getRange('A1:D1').setValues([['Fecha', 'Tipo', 'Cantidad (unidades)', 'Valor pagado (solo bowls, domicilio u otro)']]);
+  c.getRange('E1').setFormula(fx_('={"Valor total";ARRAYFORMULA(IF(B2:B="","",IF(D2:D<>"",D2:D,IF(B2:B="Arepas",C2:C*\'Parámetros\'!B8,IF(B2:B="Chorizos",C2:C*\'Parámetros\'!B5,0)))))}'));
+  c.getRange('F1').setFormula(fx_('={"Valor unitario";ARRAYFORMULA(IF(E2:E="","",IF(N(C2:C)=0,E2:E,E2:E/C2:C)))}'));
+  estiloEncabezado_(c.getRange('A1:F1'));
+  c.getRange('E1:F1').setBackground('#3A5D8F');
   c.setFrozenRows(1);
   c.getRange('A2:A').setNumberFormat('dd/mm/yyyy');
-  c.getRange('E2:F').setNumberFormat(MON);
+  c.getRange('D2:F').setNumberFormat(MON);
   c.getRange('B2:B').setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList(['Arepas', 'Paquete de bowls', 'Chorizos', 'Domicilio de insumos', 'Otro insumo'], true).build());
-  c.getRange('D1').setNote('Arepas: número de arepas. Paquete de bowls: número de bowls del paquete (ej. 50). Chorizos: número de chorizos. Domicilio de insumos: 1.');
+  c.getRange('C1').setNote('Arepas: número de arepas. Chorizos: número de chorizos. Paquete de bowls: bowls del paquete (ej. 50). Domicilio de insumos: 1.');
+  c.getRange('D1').setNote('Arepas y chorizos: déjalo vacío, el valor se calcula con Parámetros. Escríbelo solo para bowls, domicilio de insumos u otro, o si pagaste un precio distinto.');
   c.getRange('B1').setNote('Domicilio de insumos = lo que pagas para que te traigan las arepas/insumos (NO es el domicilio al cliente).');
-  c.setColumnWidth(1, 100); c.setColumnWidth(2, 170); c.setColumnWidth(3, 240); c.setColumnWidth(4, 140);
-  c.setColumnWidth(5, 110); c.setColumnWidth(6, 110); c.setColumnWidth(7, 150); c.setColumnWidth(8, 220);
+  c.setColumnWidth(1, 100); c.setColumnWidth(2, 170); c.setColumnWidth(3, 150); c.setColumnWidth(4, 290);
+  c.setColumnWidth(5, 120); c.setColumnWidth(6, 120);
+  if (c.getMaxColumns() > 6) c.deleteColumns(7, c.getMaxColumns() - 6);
 
   // --- Parámetros: costo por bowl calculado ---
   const p = ss.getSheetByName(HOJAS.params);
@@ -313,11 +348,35 @@ function actualizarContabilidad() {
   p.getRange('B8').setBackground('#FFF3C4');
   p.getRange('B5').setBackground('#FFF3C4');
 
+  // --- Vendedoras (distribuidoras por zona) ---
+  let vd = ss.getSheetByName('Vendedoras');
+  if (!vd) {
+    vd = ss.insertSheet('Vendedoras');
+    vd.getRange('A2:H3').setValues([
+      ['Fusagasugá', 'Vendedora Fusagasugá', '', 8000, 3000, '', '', true],
+      ['La Calera', 'Vendedora La Calera', '', 8000, 3000, '', '', true]
+    ]);
+  }
+  vd.getRange('A1:H1').setValues([['Zona', 'Nombre', 'WhatsApp', 'Precio bowl a la vendedora', 'Precio chorizo a la vendedora',
+    'Precio bowl al cliente (vacío = el normal)', 'Precio chorizo al cliente (vacío = el normal)', 'Activa']]);
+  estiloEncabezado_(vd.getRange('A1:H1'));
+  vd.setFrozenRows(1);
+  vd.getRange('D2:G').setNumberFormat(MON);
+  vd.getRange(2, 8, Math.max(vd.getLastRow() - 1, 1), 1).insertCheckboxes();
+  vd.getRange('B2:B').setBackground('#FFF3C4'); vd.getRange('D2:E').setBackground('#FFF3C4');
+  vd.getRange('A1').setNote('La zona debe aparecer en la opción de entrega que elige el cliente (ej. "Fusagasugá").');
+  vd.getRange('D1').setNote('Lo que la vendedora te paga por cada bowl. Su ganancia = precio al cliente − este valor.');
+  vd.setColumnWidths(1, 8, 170);
+
   // --- Pedidos: columnas de domicilio ---
   const ped = ss.getSheetByName(HOJAS.pedidos);
-  ped.getRange('V1:X1').setValues([['Domicilio cobrado', 'Costo domicilio', 'Origen']]);
-  estiloEncabezado_(ped.getRange('A1:X1'));
+  ped.getRange('V1:AA1').setValues([['Domicilio cobrado', 'Costo domicilio', 'Origen', 'Vendedora', 'Nos paga la vendedora', 'Ganancia vendedora']]);
+  estiloEncabezado_(ped.getRange('A1:AA1'));
   ped.getRange('V2:W').setNumberFormat(MON);
+  ped.getRange('Z2:AA').setNumberFormat(MON);
+  ped.getRange('Z1').setNote('Pedidos de Fusagasugá / La Calera: lo que la vendedora nos debe pagar (precio a la vendedora × cantidad).');
+  ped.getRange('AA1').setNote('Lo que gana la vendedora en ese pedido (precio al cliente − lo que nos paga).');
+  ped.setColumnWidth(25, 170); ped.setColumnWidth(26, 150); ped.setColumnWidth(27, 140);
   ped.getRange('V1').setNote('Lo que el cliente te paga por el domicilio (ej. cuando es "Otro lugar"). En zonas gratis: 0.');
   ped.getRange('W1').setNote('Lo que TÚ pagas por llevar el pedido (InDrive, DiDi, etc.).');
   ped.setColumnWidth(22, 130); ped.setColumnWidth(23, 120);
@@ -337,7 +396,9 @@ function actualizarContabilidad() {
       }
       const vw = ped.getRange(fila, 22, 1, 2).getValues()[0];
       ped.getRange(fila, 22, 1, 2).setValues([[vw[0] === '' ? 0 : vw[0], vw[1] === '' ? 0 : vw[1]]]);
-      ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}`));
+      const za = ped.getRange(fila, 26, 1, 2).getValues()[0];
+      ped.getRange(fila, 26, 1, 2).setValues([[za[0] === '' ? 0 : za[0], za[1] === '' ? 0 : za[1]]]);
+      ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}-AA${fila}`));
     }
   }
 
@@ -354,6 +415,20 @@ function actualizarContabilidad() {
   s.getRange('F2:J').setNumberFormat(MON);
   s.setFrozenRows(1);
   s.setColumnWidths(1, 10, 130);
+
+  // --- Resumen por vendedora ---
+  const rv = hoja_(ss, 'Por vendedora');
+  rv.clear();
+  rv.getRange('A1').setFormula(fx_(
+    '=IFERROR(QUERY(Pedidos!A2:AA, "select Y, C, count(A), sum(I), sum(J), sum(M), sum(Z), sum(AA) ' +
+    "where Y is not null and Y <> '' and R <> 'Cancelado' group by Y, C order by C desc, Y " +
+    "label Y 'Vendedora', C 'Viernes', count(A) 'Pedidos', sum(I) 'Bowls', sum(J) 'Chorizos', sum(M) 'Venta al cliente', " +
+    "sum(Z) 'Nos paga', sum(AA) 'Su ganancia'\", 0), \"Aún no hay pedidos de vendedoras\")"));
+  estiloEncabezado_(rv.getRange('A1:H1'));
+  rv.getRange('B2:B').setNumberFormat('ddd dd/mm/yyyy');
+  rv.getRange('F2:H').setNumberFormat(MON);
+  rv.setFrozenRows(1);
+  rv.setColumnWidths(1, 8, 140);
 
   // --- Tablero ---
   const t = ss.getSheetByName(HOJAS.tablero);
@@ -374,12 +449,12 @@ function actualizarContabilidad() {
     ['Otros insumos', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Otro insumo")'],                    // 13
     ['Domicilios de insumos (lo que te traen)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Domicilio de insumos")'], // 14
     ['Domicilios a clientes (lo que pagas)', `=SUMIFS(Pedidos!W2:W,Pedidos!R2:R,${NC})`],     // 15
-    ['Otros gastos (pestaña Gastos)', '=SUM(Gastos!D2:D)'],                                   // 16
+    ['Otros gastos + ganancia de vendedoras', '=SUM(Gastos!D2:D)+SUMIFS(Pedidos!AA2:AA,Pedidos!R2:R,"<>Cancelado")'], // 16
     ['Total costos y gastos', '=SUM(B10:B16)'],                                               // 17
     ['', ''],                                                                                 // 18
     ['GANANCIA NETA (ingresos − costos)', '=B7-B17'],                                         // 19
     ['Margen neto', '=IFERROR(B19/B7,0)'],                                                    // 20
-    ['Por cobrar (no pagado)', `=SUMIFS(Pedidos!M2:M,Pedidos!S2:S,FALSE,Pedidos!R2:R,${NC},Pedidos!A2:A,"<>")+SUMIFS(Pedidos!V2:V,Pedidos!S2:S,FALSE,Pedidos!R2:R,${NC},Pedidos!A2:A,"<>")`], // 21
+    ['Por cobrar (no pagado)', `=SUMIFS(Pedidos!M2:M,Pedidos!S2:S,FALSE,Pedidos!R2:R,${NC},Pedidos!A2:A,"<>",Pedidos!Y2:Y,"")+SUMIFS(Pedidos!Z2:Z,Pedidos!S2:S,FALSE,Pedidos!R2:R,${NC},Pedidos!Y2:Y,"<>")+SUMIFS(Pedidos!V2:V,Pedidos!S2:S,FALSE,Pedidos!R2:R,${NC},Pedidos!A2:A,"<>")`], // 21
     ['', ''],                                                                                 // 22
     ['POR UNIDAD (costos de hoy)', ''],                                                       // 23
     ['Costo de las arepas de 1 bowl', "='Parámetros'!B6*'Parámetros'!B8"],                    // 24
@@ -389,10 +464,10 @@ function actualizarContabilidad() {
     ['Ganancia por chorizo', "='Parámetros'!B3-'Parámetros'!B5"],                             // 28
     ['', ''],                                                                                 // 29
     ['INVENTARIO (aproximado)', ''],                                                          // 30
-    ['Arepas compradas', '=SUMIFS(Compras!D2:D,Compras!B2:B,"Arepas")'],                      // 31
+    ['Arepas compradas', '=SUMIFS(Compras!C2:C,Compras!B2:B,"Arepas")'],                      // 31
     ['Arepas vendidas', `=SUMIFS(Pedidos!I2:I,Pedidos!R2:R,${NC})*'Parámetros'!B6`],          // 32
     ['Arepas disponibles', '=B31-B32'],                                                       // 33
-    ['Bowls (empaques) comprados', '=SUMIFS(Compras!D2:D,Compras!B2:B,"Paquete de bowls")'],  // 34
+    ['Bowls (empaques) comprados', '=SUMIFS(Compras!C2:C,Compras!B2:B,"Paquete de bowls")'],  // 34
     ['Bowls usados', `=SUMIFS(Pedidos!I2:I,Pedidos!R2:R,${NC})`],                             // 35
     ['Bowls disponibles', '=B34-B35'],                                                        // 36
     ['', ''],                                                                                 // 37
@@ -414,19 +489,20 @@ function actualizarContabilidad() {
   t.getRange('A19:B19').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.setColumnWidth(1, 300); t.setColumnWidth(2, 200);
   const guia = [['Cómo usar:'],
-    ['1. Cada compra (arepas, paquete de bowls, chorizos) va en la pestaña Compras.'],
+    ['1. Cada compra va en Compras: para arepas y chorizos basta la cantidad; para bowls escribe lo que pagaste.'],
     ['2. Lo que pagas para que te traigan las arepas: Compras → tipo "Domicilio de insumos".'],
     ['3. Domicilio de un pedido al cliente: en Pedidos, columnas V (cobrado) y W (lo que pagaste).'],
     ['4. El costo por bowl se calcula solo (arepas × $1.000 + empaque del último paquete).'],
     ['5. Llena en Parámetros el costo por chorizo (celda amarilla).'],
     ['6. Cambia el estado a Confirmado / Entregado y marca Pagado. Cancelado no suma.'],
-    ['7. Publicidad, ollas, gas y otros: pestaña Gastos.']];
+    ['7. Publicidad, ollas, gas y otros: pestaña Gastos.'],
+    ['8. Fusagasugá y La Calera: la venta se asigna a la vendedora (pestañas Vendedoras y Por vendedora).']];
   t.getRange(3, 4, guia.length, 1).setValues(guia);
   t.getRange('D3').setFontWeight('bold').setFontColor(NAVYc);
   t.setColumnWidth(4, 560);
 
   // Orden de pestañas
-  [HOJAS.tablero, HOJAS.pedidos, 'Compras', HOJAS.semanal, HOJAS.gastos, HOJAS.params].forEach((n, i) => {
+  [HOJAS.tablero, HOJAS.pedidos, 'Compras', HOJAS.semanal, 'Por vendedora', 'Vendedoras', HOJAS.gastos, HOJAS.params].forEach((n, i) => {
     ss.setActiveSheet(ss.getSheetByName(n)); ss.moveActiveSheet(i + 1);
   });
   ss.setActiveSheet(t);

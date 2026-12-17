@@ -131,6 +131,8 @@ textarea{min-height:70px;resize:vertical}
       <label><input type="radio" name="entrega" value="Domicilio gratis - Compensar">Domicilio · Compensar</label>
       <label><input type="radio" name="entrega" value="Domicilio gratis - Barrio Usatama">Domicilio · Barrio Usatama</label>
       <label><input type="radio" name="entrega" value="Domicilio gratis - Barrio Samper Mendoza">Domicilio · Barrio Samper Mendoza</label>
+      <label><input type="radio" name="entrega" value="Fusagasugá - con nuestra distribuidora">Fusagasugá</label>
+      <label><input type="radio" name="entrega" value="La Calera - con nuestra distribuidora">La Calera</label>
       <label><input type="radio" name="entrega" value="Otro lugar - domicilio con costo adicional (InDrive, DiDi, etc.)">Otro lugar (costo adicional)</label>
     </div>
     <div id="dir-box" hidden>
@@ -176,6 +178,11 @@ textarea{min-height:70px;resize:vertical}
 // ===== CONFIGURACIÓN: cambia aquí precios, número y correo =====
 const CONFIG = {
   whatsapp: "573005560479",   // 57 + número, sin espacios
+  // Distribuidoras por zona: si tienen WhatsApp, el pedido de esa zona se les envía a ellas
+  vendedoras: {
+    "Fusagasugá": { whatsapp: "" },   // ej. "573001112233"
+    "La Calera":  { whatsapp: "" }
+  },
   sheetsUrl: "https://script.google.com/macros/s/AKfycbw1DbVIKHfSuyCjNtUqcJNNDNO2zo9pH4ANLFmqkfueXnaX00ZOLQSq8grjSPECSbg/exec",              // URL de la aplicación web de Apps Script (termina en /exec)
   correo: "",                 // ej: "pedidos@gmail.com" — si lo dejas vacío, no aparece el botón de correo
   precios: { bowl: 11000, chorizo: 3500 }
@@ -205,6 +212,8 @@ function calcularEntrega(){
   const f = new Date(b); f.setDate(b.getDate() + dias);
   return { abierto, fecha: `viernes ${f.getDate()} de ${MESES[f.getMonth()]}` };
 }
+function zonaVendedora(){ const v = entregaSel(); return Object.keys(CONFIG.vendedoras).find(z => v.startsWith(z)) || ""; }
+function numeroWhatsApp(){ const z = zonaVendedora(); const n = z && CONFIG.vendedoras[z].whatsapp; return n || CONFIG.whatsapp; }
 function entregaSel(){ return document.querySelector('input[name="entrega"]:checked').value; }
 
 function render(){
@@ -227,12 +236,14 @@ function render(){
     : `<b>Recibimos pedidos de lunes a jueves hasta las 12 m</b>Igual puedes dejar tu pedido ya: queda separado para el ${e.fecha}.`;
 
   $("dir-box").hidden = false;
-  $("dir-hint").textContent = entregaSel().startsWith("Otro lugar") ? "Este domicilio tiene un valor adicional: se envía por InDrive, DiDi u otra plataforma y lo pagas aparte." : "El domicilio es gratis en esta zona.";
+  const zv = zonaVendedora();
+  $("dir-hint").textContent = zv ? `En ${zv} te atiende nuestra distribuidora: ella te confirma y coordina la entrega.`
+    : entregaSel().startsWith("Otro lugar") ? "Este domicilio tiene un valor adicional: se envía por InDrive, DiDi u otra plataforma y lo pagas aparte." : "El domicilio es gratis en esta zona.";
   $("wa-txt").textContent = total > 0 ? `Enviar pedido · ${fmt(total)}` : "Agrega al menos un producto";
   $("wa").setAttribute("aria-disabled", total > 0 ? "false" : "true");
 
   const msg = mensaje(e, total, vb, vc);
-  $("wa").href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+  $("wa").href = `https://wa.me/${numeroWhatsApp()}?text=${encodeURIComponent(msg)}`;
   if (CONFIG.correo){
     $("mail").hidden = false;
     $("mail").href = `mailto:${CONFIG.correo}?subject=${encodeURIComponent("Pedido Las arepas de Juanchis - " + ($("nombre").value.trim()||"cliente"))}&body=${encodeURIComponent(msg)}`;
