@@ -509,3 +509,10 @@ function actualizarContabilidad() {
   SpreadsheetApp.flush();
   Logger.log('Contabilidad actualizada.');
 }
+
+// Borra solo los pedidos de prueba (ID que empieza por "PRUEBA"). No toca pedidos reales.
+function borrarPruebas() {
+  const ped = libro_().getSheetByName(HOJAS.pedidos);
+  const ids = ped.getRange(2, 1, Math.max(ped.getLastRow() - 1, 1), 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (/^PRUEBA/.test(String(ids[i][0]))) ped.deleteRow(i + 2);
+}
