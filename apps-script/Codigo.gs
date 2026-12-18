@@ -791,6 +791,24 @@ function moverComprasAPapas() {
   Logger.log('Movidas ' + borrar.length + ' compras a Papás.');
 }
 
+// Borra movimientos de prueba (nota o detalle con "PRUEBA") en Pagos a Papás, Papás, Gastos y domicilios de prueba en Compras.
+function borrarPruebasPlata() {
+  const ss = libro_();
+  const limpiar = (sh, cols, esPrueba) => {
+    const n = ultimaFilaReal_(sh) - 1; if (n < 1) return 0;
+    const v = sh.getRange(2, 1, n, cols).getValues(); let k = 0;
+    for (let i = v.length - 1; i >= 0; i--) if (esPrueba(v[i])) { sh.deleteRow(i + 2); k++; }
+    return k;
+  };
+  const t = (x) => /PRUEBA/.test(String(x));
+  const k = limpiar(ss.getSheetByName('Pagos a Papás'), 4, r => t(r[3]))
+    + limpiar(ss.getSheetByName('Papás'), 9, r => t(r[8]))
+    + limpiar(ss.getSheetByName(HOJAS.gastos), 5, r => t(r[1]) || t(r[4]))
+    + limpiar(ss.getSheetByName('Compras'), 4, r => r[1] === 'Domicilio de insumos' && Number(r[3]) === 4000 && r[0] instanceof Date
+        && Utilities.formatDate(r[0], ZONA, 'yyyy-MM-dd') === '2026-12-18');
+  Logger.log('Borradas ' + k + ' filas de prueba.');
+}
+
 // Borra solo los pedidos de prueba (ID que empieza por "PRUEBA"). No toca pedidos reales.
 function borrarPruebas() {
   const ped = libro_().getSheetByName(HOJAS.pedidos);
