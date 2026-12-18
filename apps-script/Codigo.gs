@@ -749,14 +749,14 @@ function actualizarContabilidad() {
 function cargarSaldosIniciales() {
   const ss = libro_();
   const p = ss.getSheetByName(HOJAS.params);
-  if (!(Number(p.getRange('B10').getValue()) > 0)) p.getRange('B10').setValue(121400);
+  if (!(Number(p.getRange('B10').getValue()) > 0)) p.getRange('B10').setValue(93350);   // 121.400 dichos por Leo menos la ganancia del 18 dic, que ya está en Pedidos
   const pp = ss.getSheetByName('Papás');
   const n = Math.max(ultimaFilaReal_(pp) - 1, 0);
   const notas = n ? pp.getRange(2, 9, n, 1).getValues().map(r => String(r[0])) : [];
   if (notas.some(t => /^Saldo anterior/.test(t))) { Logger.log('Los saldos ya estaban.'); return; }
   const f = Utilities.parseDate('2026-12-17', ZONA, 'yyyy-MM-dd');
   const filas = [
-    [f, f, '', 282000, '', 59180, '', '', 'Saldo anterior (antes del sistema)'],
+    [f, f, '', 262000, '', 45730, '', '', 'Saldo anterior (antes del sistema)'],
     [f, f, '', '', '', 46000, '', '', 'Saldo anterior (antes del sistema)']
   ];
   const fila = ultimaFilaReal_(pp) + 1;
