@@ -65,11 +65,13 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:6px}
 .stats div{background:#FBF8EC;border-radius:14px;padding:10px 4px}
 .stats small{display:block;font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}
-.inst{background:#FFF0C7;border:2px solid var(--navy);border-radius:20px;padding:14px 16px;margin-bottom:14px}
-.inst h2{font-size:15px;margin:0 0 6px;color:var(--navy);letter-spacing:0;text-transform:none}
-.inst ol{margin:6px 0 10px;padding-left:22px;font-size:15px}.inst li{margin:4px 0}
-.inst .ico{display:inline-flex;vertical-align:-4px;width:20px;height:20px}
-.inst .fila{display:flex;gap:8px}
+.instalar{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;border-radius:18px;padding:12px 14px;margin-bottom:16px}
+.instalar img{width:44px;height:44px;border-radius:10px;background:var(--cream);flex:none}
+.instalar div{flex:1;font-size:14px;line-height:1.35}
+.instalar b{display:block;font-size:16px;color:var(--yel)}
+.instalar button{border:0;border-radius:12px;min-height:44px;padding:0 14px;font:700 15px 'DM Sans',sans-serif;cursor:pointer}
+.instalar .si{background:var(--yel);color:var(--navy)}
+.instalar .no{background:transparent;color:#fff;font-size:22px;padding:0 8px}
 .acc{display:flex;gap:8px;margin-top:8px}
 .acc .btn{min-height:40px;font-size:14px;padding:0 12px}
 .acc .btn.rojo{border-color:var(--red);color:var(--red)}
@@ -95,28 +97,12 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
     <button class="btn" type="button" id="salir" aria-label="Cerrar sesión en este celular">Salir</button>
   </header>
 
-<div class="inst" id="inst" hidden>
-  <h2 id="instTit">Instala esta app en el celular</h2>
-  <div id="instIos" hidden>
-    <ol>
-      <li>Ábrela en <b>Safari</b> (no en Chrome ni dentro de WhatsApp).</li>
-      <li>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg> abajo en la barra (en iPad, arriba).</li>
-      <li>Baja y toca <b>Agregar a inicio</b> (o <b>Agregar a pantalla de inicio</b>) y luego <b>Agregar</b>.</li>
-      <li>Ábrela desde el ícono nuevo y escribe el PIN una vez más.</li>
-    </ol>
+  <div class="instalar" id="instalar" hidden>
+    <img src="../img/icono-192.png" alt="">
+    <div><b>Instala Pedidos Sandra</b><span id="instalar-txt">Registra pedidos más rápido desde tu pantalla de inicio.</span></div>
+    <button type="button" class="si" id="instalar-si">Instalar</button>
+    <button type="button" class="no" id="instalar-no" aria-label="Cerrar">×</button>
   </div>
-  <div id="instAndroid" hidden>
-    <ol>
-      <li><b>Chrome:</b> toca el menú <b>⋮</b> (arriba a la derecha) y luego <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>
-      <li><b>Internet de Samsung:</b> toca el menú <b>≡</b> (abajo) → <b>Agregar página a</b> → <b>Pantalla de inicio</b>.</li>
-      <li>Ábrela desde el ícono nuevo.</li>
-    </ol>
-  </div>
-  <div class="fila">
-    <button class="btn primary" id="instBtn" type="button" hidden style="flex:1">Instalar</button>
-    <button class="btn" id="instNo" type="button" style="flex:1">Ya la instalé / Ahora no</button>
-  </div>
-</div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
     <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos y cancelaciones</button>
@@ -491,26 +477,26 @@ async function init(){
 init();
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
-// ---------- instalar como app (iPhone: Safari → Compartir → Agregar a inicio) ----------
-(function(){
-  const KEY = "juanchis_sandra_no_instalar";
-  const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-  let no = false; try { no = localStorage.getItem(KEY) === "1"; } catch(e){}
-  if (standalone || no) return;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const caja = document.getElementById("inst");
-  document.getElementById("instNo").addEventListener("click", () => { caja.hidden = true; try { localStorage.setItem(KEY, "1"); } catch(e){} });
-  if (ios) { document.getElementById("instIos").hidden = false; caja.hidden = false; return; }
-  let evento = null;
-  window.addEventListener("beforeinstallprompt", (ev) => {
-    ev.preventDefault(); evento = ev; caja.hidden = false; document.getElementById("instBtn").hidden = false;
-    document.getElementById("instAndroid").hidden = true;
-  });
-  // Si el navegador no ofrece el botón (Internet de Samsung, Chrome sin permiso aún), mostrar los pasos a mano
-  setTimeout(() => { if (!evento && /android/i.test(navigator.userAgent)) { caja.hidden = false; document.getElementById("instAndroid").hidden = false; } }, 2500);
-  window.addEventListener("appinstalled", () => { caja.hidden = true; });
-  document.getElementById("instBtn").addEventListener("click", async () => { if (!evento) return; evento.prompt(); await evento.userChoice; caja.hidden = true; });
-})();
+// ---------- app instalable (igual que la página de clientes) ----------
+const esApp = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let promptInstalar = null;
+function puedeMostrarInstalar(){ try { return !esApp && !localStorage.getItem("juanchis_sandra_no_instalar"); } catch(e){ return !esApp; } }
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault(); promptInstalar = ev;
+  if (puedeMostrarInstalar()) $("instalar").hidden = false;
+});
+if (esIOS && puedeMostrarInstalar()) {
+  $("instalar").hidden = false; $("instalar-si").hidden = true;
+  $("instalar-txt").textContent = "En Safari toca Compartir y luego \"Agregar a inicio\".";
+}
+$("instalar-si").addEventListener("click", async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt(); await promptInstalar.userChoice.catch(() => null);
+  promptInstalar = null; $("instalar").hidden = true;
+});
+$("instalar-no").addEventListener("click", () => { $("instalar").hidden = true; try { localStorage.setItem("juanchis_sandra_no_instalar", "1"); } catch(e){} });
+window.addEventListener("appinstalled", () => { $("instalar").hidden = true; });
 </script>
 </body>
 </html>
