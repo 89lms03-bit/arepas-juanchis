@@ -248,8 +248,9 @@ function doPost(e) {
       estado, pagado, txt_(d.notas, 300), entrega.fueraDeHorario ? 'Sí' : '', domCobrado, domCosto,
       manual ? 'Sandra' : 'Página', vend ? vend.nombre : '', nosPaga, ganVend
     ]);
-    const fila = ped.getLastRow();
+    const fila = ultimaFilaReal_(ped);
     ped.getRange(fila, 19).insertCheckboxes();
+    formulasPago_(ped, fila);
     if (pagado) ped.getRange(fila, 19).setValue(true);
     // Ganancia nuestra = venta + domicilio cobrado - costo producto - costo domicilio - ganancia de la vendedora
     ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}-AA${fila}`));
@@ -277,7 +278,7 @@ function doGet(e) {
   if (!pinValido_(q.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
   const ss = libro_();
   const ped = ss.getSheetByName(HOJAS.pedidos);
-  const ult = ped.getLastRow();
+  const ult = ultimaFilaReal_(ped);
   const objetivo = q.viernes && /^\d{4}-\d{2}-\d{2}$/.test(q.viernes) ? q.viernes
     : Utilities.formatDate(viernesDeEntrega_(new Date()).fecha, ZONA, 'yyyy-MM-dd');
   const lista = [];
@@ -337,6 +338,21 @@ function vendedoraPorZona_(ss, entrega) {
       clienteBowl: Number(r[5]) || 0, clienteChorizo: Number(r[6]) || 0 };
   }
   return null;
+}
+// Última fila con ID en la columna A (getLastRow cuenta filas con fórmulas vacías)
+function ultimaFilaReal_(sh) {
+  const n = sh.getLastRow();
+  if (n < 2) return 1;
+  const ids = sh.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]).trim() !== '') return i + 2;
+  return 1;
+}
+// Total recibido (AF) y cuadre (AG) de una fila: lo que debe pagar = venta + domicilio cobrado
+// (si es de vendedora, lo que ella nos paga + domicilio)
+function formulasPago_(ped, fila) {
+  const debe = `IF(Y${fila}<>"",Z${fila},M${fila})+V${fila}`;
+  ped.getRange(fila, 32).setFormula(fx_(`=N(AB${fila})+N(AC${fila})+N(AD${fila})+N(AE${fila})`));
+  ped.getRange(fila, 33).setFormula(fx_(`=IF(R${fila}="Cancelado","",IF(AF${fila}=0,"Sin registrar",IF(AF${fila}>=${debe},IF(AF${fila}=${debe},"OK","OK · vueltas $"&FIXED(AF${fila}-(${debe}),0)),"Falta $"&FIXED(${debe}-AF${fila},0))))`));
 }
 function num_(v) { const n = Math.round(Number(v)); return isFinite(n) && n >= 0 && n < 1000000 ? n : 0; }
 function hoja_(ss, nombre) { return ss.getSheetByName(nombre) || ss.insertSheet(nombre); }
@@ -433,10 +449,8 @@ function actualizarContabilidad() {
   if (ped.getMaxColumns() < 33) ped.insertColumnsAfter(ped.getMaxColumns(), 33 - ped.getMaxColumns());
   ped.getRange('AB1:AE1').setValues([['Nequi', 'Daviplata', 'Billetes', 'Monedas']]);
   // Lo que debe pagar: venta + domicilio cobrado (si es de una vendedora, lo que ella nos paga)
-  ped.getRange('AF1').setFormula(fx_('={"Total recibido";ARRAYFORMULA(IF(A2:A="","",N(AB2:AB)+N(AC2:AC)+N(AD2:AD)+N(AE2:AE)))}'));
-  ped.getRange('AG1').setFormula(fx_('={"Cuadre del pago";ARRAYFORMULA(IF(A2:A="","",IF(R2:R="Cancelado","",IF(AF2:AF=0,"Sin registrar",' +
-    'IF(AF2:AF>=IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V,IF(AF2:AF=IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V,"OK","OK · vueltas $"&FIXED(AF2:AF-IF(Y2:Y<>"",Z2:Z,M2:M)-V2:V,0)),' +
-    '"Falta $"&FIXED(IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V-AF2:AF,0))))))}'));
+  // Fórmulas por fila (no ARRAYFORMULA: llenaría 1000 filas y los pedidos nuevos quedarían al final de la hoja)
+  ped.getRange('AF1:AG1').setValues([['Total recibido', 'Cuadre del pago']]);
   estiloEncabezado_(ped.getRange('AB1:AG1'));
   ped.getRange('AB1:AE1').setBackground('#1F7A4D');
   ped.getRange('AB2:AF').setNumberFormat(MON);
@@ -481,7 +495,9 @@ function actualizarContabilidad() {
   SpreadsheetApp.flush();
 
   // Pedidos existentes: costo con los parámetros actuales (solo si estaba en 0) y ganancia como fórmula
-  const ult = ped.getLastRow();
+  const ult = ultimaFilaReal_(ped);
+  // Limpia restos en filas sin pedido (fórmulas o ceros de versiones anteriores)
+  if (ped.getMaxRows() > ult) ped.getRange(ult + 1, 2, ped.getMaxRows() - ult, ped.getMaxColumns() - 1).clearContent();
   if (ult >= 2) {
     const costoBowl = Number(p.getRange('B4').getValue()) || 0;
     const costoChorizo = Number(p.getRange('B5').getValue()) || 0;
@@ -497,6 +513,7 @@ function actualizarContabilidad() {
       const za = ped.getRange(fila, 26, 1, 2).getValues()[0];
       ped.getRange(fila, 26, 1, 2).setValues([[za[0] === '' ? 0 : za[0], za[1] === '' ? 0 : za[1]]]);
       ped.getRange(fila, 17).setFormula(fx_(`=M${fila}+V${fila}-P${fila}-W${fila}-AA${fila}`));
+      formulasPago_(ped, fila);
     }
   }
 
@@ -626,6 +643,6 @@ function actualizarContabilidad() {
 // Borra solo los pedidos de prueba (ID que empieza por "PRUEBA"). No toca pedidos reales.
 function borrarPruebas() {
   const ped = libro_().getSheetByName(HOJAS.pedidos);
-  const ids = ped.getRange(2, 1, Math.max(ped.getLastRow() - 1, 1), 1).getValues();
+  const ids = ped.getRange(2, 1, Math.max(ultimaFilaReal_(ped) - 1, 1), 1).getValues();
   for (let i = ids.length - 1; i >= 0; i--) if (/^PRUEBA/.test(String(ids[i][0]))) ped.deleteRow(i + 2);
 }
