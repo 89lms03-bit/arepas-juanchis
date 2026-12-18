@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+// La app de clientes vive en index.html (así no se apodera de /leo/ ni de /sandra/ en Android)
+if (/\/$/.test(location.pathname)) location.replace(location.pathname + "index.html" + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pedidos · Las arepas de Juanchis</title>
 <meta name="description" content="Arepas de peto rellenas de queso y chorizos. Pide de lunes a jueves 12 m, despachamos los viernes. Domicilio gratis en Compensar, Renova22, Usatama y Samper Mendoza.">
