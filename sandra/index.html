@@ -154,6 +154,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
   <section id="vSemana" hidden>
     <div class="card">
       <h2 id="semTitulo">Pedidos del viernes</h2>
+      <select id="semViernes" aria-label="Ver pedidos del viernes" style="margin-bottom:12px"></select>
       <div class="stats">
         <div><small>Bowls</small><span class="big" id="sBowls">–</span></div>
         <div><small>Arepas</small><span class="big" id="sArepas">–</span></div>
@@ -192,7 +193,8 @@ function iso(d){ const p=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+
 function llenarViernes(){
   const b = ahoraBogota(), dow = b.getDay(), h = b.getHours();
   const abierto = (dow >= 1 && dow <= 3) || (dow === 4 && h < 12);
-  let dias = (5 - dow + 7) % 7; if (!abierto && (dow === 4 || dow === 5)) dias += 7; if (dias === 0) dias = 7;
+  // Sandra registra a mano: hasta el jueves propone el viernes de esta semana; viernes en adelante, el siguiente
+  let dias = (5 - dow + 7) % 7; if (dias === 0) dias = 7; void abierto; void h;
   const sel = $("viernes"); sel.innerHTML = "";
   // también permite el viernes de esta semana aunque ya cerró el horario (ella decide)
   const opciones = new Set();
@@ -201,7 +203,7 @@ function llenarViernes(){
   [...opciones].sort((a,b)=>a-b).forEach(dd => {
     const f = new Date(b); f.setDate(b.getDate() + dd);
     const o = document.createElement("option"); o.value = iso(f);
-    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === dias ? " (normal)" : "");
+    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : dd === dias ? " (próximo)" : "");
     if (dd === dias) o.selected = true; sel.appendChild(o);
   });
 }
@@ -360,10 +362,23 @@ async function guardar(){
 }
 
 // ---------- pedidos del viernes ----------
+function llenarSemViernes(){
+  const sel = $("semViernes"); if (sel.options.length) return;
+  const b = ahoraBogota(), dow = b.getDay();
+  const base = (5 - dow + 7) % 7;               // viernes de esta semana (0 = hoy es viernes)
+  [base - 7, base, base + 7].forEach((dd, i) => {
+    const f = new Date(b); f.setDate(b.getDate() + dd);
+    const o = document.createElement("option"); o.value = iso(f);
+    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : i === 1 ? " (esta semana)" : i === 0 ? " (pasado)" : " (siguiente)");
+    if (i === 1) o.selected = true; sel.appendChild(o);
+  });
+  sel.addEventListener("change", cargarSemana);
+}
 async function cargarSemana(){
+  llenarSemViernes();
   $("lista").innerHTML = '<p class="hint">Cargando…</p>';
   try {
-    const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(pin));
+    const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(pin) + "&viernes=" + $("semViernes").value);
     const j = await r.json();
     if (!j.ok) { $("lista").innerHTML = '<p class="hint">' + (j.error || "Error") + "</p>"; return; }
     const f = new Date(j.viernes + "T12:00:00");
