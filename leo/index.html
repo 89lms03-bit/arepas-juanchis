@@ -276,7 +276,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 const esApp = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let promptInstalar = null;
-function puedeMostrarInstalar(){ try { return !esApp && !localStorage.getItem("juanchis_leo_no_instalar"); } catch(e){ return !esApp; } }
+function puedeMostrarInstalar(){ try { return !esApp && !localStorage.getItem("juanchis_leo_cerro_instalar"); } catch(e){ return !esApp; } }
 window.addEventListener("beforeinstallprompt", (ev) => {
   ev.preventDefault(); promptInstalar = ev;
   if (puedeMostrarInstalar()) $("instalar").hidden = false;
@@ -290,7 +290,7 @@ $("instalar-si").addEventListener("click", async () => {
   promptInstalar.prompt(); await promptInstalar.userChoice.catch(() => null);
   promptInstalar = null; $("instalar").hidden = true;
 });
-$("instalar-no").addEventListener("click", () => { $("instalar").hidden = true; try { localStorage.setItem("juanchis_leo_no_instalar", "1"); } catch(e){} });
+$("instalar-no").addEventListener("click", () => { $("instalar").hidden = true; try { localStorage.setItem("juanchis_leo_cerro_instalar", "1"); } catch(e){} });
 window.addEventListener("appinstalled", () => { $("instalar").hidden = true; });
 </script>
 </body>
