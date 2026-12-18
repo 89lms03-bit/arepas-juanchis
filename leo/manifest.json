@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Pedidos Leo · Las arepas de Juanchis",
+  "short_name": "Pedidos Leo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F3E2",
+  "theme_color": "#09366B",
+  "icons": [{ "src": "../img/icono-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "../img/icono-512.png", "sizes": "512x512", "type": "image/png" }]
+}

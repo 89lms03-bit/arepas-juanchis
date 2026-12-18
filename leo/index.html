@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pedidos Leo · Las arepas de Juanchis</title>
+<meta name="theme-color" content="#09366B">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../img/icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pedidos Leo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F6F3E2;--navy:#09366B;--red:#D2301E;--yel:#FFC753;--green:#1F7A4D;--muted:#3B4A63;--line:#CDBB97}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--navy);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.4}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-family:'Alfa Slab One',serif;font-weight:400;font-size:28px;margin:0;line-height:1}
+.sub{font-size:14px;color:var(--muted);font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.tabs{display:flex;gap:8px;margin:8px 0 14px}
+.tabs button{flex:1;min-height:44px;border-radius:999px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:700 15px 'DM Sans',sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:var(--yel)}
+.card{background:#fff;border:2px solid var(--navy);border-radius:20px;padding:16px;margin-bottom:14px}
+.card h2{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;margin:0 0 10px;color:var(--red)}
+.mic{width:100%;min-height:88px;border-radius:20px;border:0;background:var(--red);color:#fff;font:700 20px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer}
+.mic.on{background:var(--navy);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(9,54,107,.15)}}
+.hint{font-size:14px;color:var(--muted);margin:8px 0 0}
+textarea,input,select{width:100%;font:inherit;padding:12px;border:2px solid var(--line);border-radius:14px;background:#FFFDF7;color:var(--navy)}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--yel);border-color:var(--navy)}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:700 16px 'DM Sans',sans-serif;cursor:pointer;padding:0 14px}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff;min-height:56px;font-size:18px;width:100%}
+.btn.primary:disabled{opacity:.6}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.item+.item{border-top:1px dashed #DAD5BE}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:48px;height:48px;border-radius:50%;border:2px solid var(--navy);background:var(--yel);font-size:24px;font-weight:700;color:var(--navy);cursor:pointer}
+.step output{min-width:36px;text-align:center;font-size:24px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;font-weight:500;font-size:15px;display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;min-height:44px}
+.chips input{width:auto;margin:0;accent-color:var(--red)}
+.chips label:has(input:checked){border-color:var(--navy);background:#FFF0C7}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:12px}
+.check input{width:24px;height:24px;accent-color:var(--green)}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-family:'Alfa Slab One',serif;font-size:26px;margin-top:6px}
+.msg{border-radius:14px;padding:12px 14px;margin:0 0 14px;font-weight:500;display:none}
+.msg.ok{display:block;background:#DDF3E6;color:#14532F}
+.msg.err{display:block;background:#FCE3D9;color:#7A2410}
+.msg.info{display:block;background:#E3ECF8;color:var(--navy)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(246,243,226,.97);border-top:2px solid var(--navy);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:560px;margin:0 auto}
+.lista .p{padding:10px 0;border-top:1px dashed #DAD5BE;font-size:15px}
+.lista .p:first-child{border-top:0}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:4px;background:#EEE;color:#333}
+.tag.s{background:#FFF0C7;color:#6B4A00}.tag.pg{background:#DDF3E6;color:#14532F}
+.big{font-family:'Alfa Slab One',serif;font-size:30px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:6px}
+.stats div{background:#FBF8EC;border-radius:14px;padding:10px 4px}
+.stats small{display:block;font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.inst{background:#FFF0C7;border:2px solid var(--navy);border-radius:20px;padding:14px 16px;margin-bottom:14px}
+.inst h2{font-size:15px;margin:0 0 6px;color:var(--navy);letter-spacing:0;text-transform:none}
+.inst ol{margin:6px 0 10px;padding-left:22px;font-size:15px}.inst li{margin:4px 0}
+.inst .ico{display:inline-flex;vertical-align:-4px;width:20px;height:20px}
+.inst .fila{display:flex;gap:8px}
+.wa{background:#1F7A4D;border-color:#1F7A4D}
+.resumen{font-size:15px;color:var(--muted);margin:4px 0 0}
+.p .linea{display:flex;justify-content:space-between;gap:8px}
+.p .det{color:var(--muted);font-size:14px}
+.cancel{opacity:.5;text-decoration:line-through}
+[hidden]{display:none!important}
+#pinBox{max-width:380px;margin:40px auto;text-align:center}
+</style>
+</head>
+<body>
+
+<div id="pinBox" class="wrap" hidden>
+  <h1>Pedidos Leo</h1>
+  <p class="hint">Escribe el PIN una sola vez en este celular.</p>
+  <label for="pin">PIN</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+  <div style="height:12px"></div>
+  <button class="btn primary" id="pinOk" type="button">Entrar</button>
+  <div class="msg" id="pinMsg" role="status"></div>
+</div>
+
+<main class="wrap" id="app" hidden>
+  <header>
+    <div><div class="sub">Las arepas de Juanchis</div><h1>Pedidos Leo</h1></div>
+    <button class="btn" type="button" id="salir" aria-label="Cerrar sesión en este celular">Salir</button>
+  </header>
+<div class="inst" id="inst" hidden>
+  <h2 id="instTit">Instala esta app en el celular</h2>
+  <div id="instIos" hidden>
+    <ol>
+      <li>Ábrela en <b>Safari</b> (no en Chrome ni dentro de WhatsApp).</li>
+      <li>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg> abajo en la barra (en iPad, arriba).</li>
+      <li>Baja y toca <b>Agregar a inicio</b> (o <b>Agregar a pantalla de inicio</b>) y luego <b>Agregar</b>.</li>
+      <li>Ábrela desde el ícono nuevo y escribe el PIN una vez más.</li>
+    </ol>
+  </div>
+  <div class="fila">
+    <button class="btn primary" id="instBtn" type="button" hidden style="flex:1">Instalar</button>
+    <button class="btn" id="instNo" type="button" style="flex:1">Ya la instalé / Ahora no</button>
+  </div>
+</div>
+
+  <div class="card">
+    <h2>1. Revisa los pedidos</h2>
+    <label for="viernes" style="margin-top:0">Viernes de entrega</label>
+    <select id="viernes"></select>
+    <div style="height:12px"></div>
+    <div class="stats">
+      <div><small>Arepas</small><span class="big" id="sArepas">–</span></div>
+      <div><small>Chorizos</small><span class="big" id="sChorizos">–</span></div>
+      <div><small>Pedidos</small><span class="big" id="sPedidos">–</span></div>
+    </div>
+    <p class="resumen" id="sResumen"></p>
+    <div class="lista" id="lista"></div>
+    <div style="height:10px"></div>
+    <button class="btn" type="button" id="recargar" style="width:100%">Actualizar</button>
+  </div>
+
+  <div class="card">
+    <h2>2. Valida y envía a Papás</h2>
+    <label class="check"><input type="checkbox" id="validado"> Revisé los pedidos con Sandra: están todos</label>
+    <label for="mensaje">Mensaje (puedes cambiarlo antes de enviar)</label>
+    <textarea id="mensaje" rows="4"></textarea>
+    <div style="height:12px"></div>
+    <button class="btn primary wa" type="button" id="enviar" disabled>Enviar a Papás por WhatsApp</button>
+    <p class="hint" id="paraQuien"></p>
+    <div class="msg" id="msg" role="status" style="margin-top:12px"></div>
+  </div>
+</main>
+
+<script>
+// ===== Configuración =====
+const API = "https://script.google.com/macros/s/AKfycbw1DbVIKHfSuyCjNtUqcJNNDNO2zo9pH4ANLFmqkfueXnaX00ZOLQSq8grjSPECSbg/exec";
+// WhatsApp de mamá con indicativo, sin + ni espacios (ej. "573001234567").
+// Vacío = WhatsApp te deja escoger el contacto al enviar.
+const WHATSAPP_MAMA = "";
+const AREPAS_POR_BOWL = 5;
+
+const $ = (id) => document.getElementById(id);
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+let pin = "", datos = null, mensajeEditado = false;
+
+function leerPin(){ try { return localStorage.getItem("juanchis_pin") || ""; } catch(e){ return ""; } }
+function guardarPin(v){ try { localStorage.setItem("juanchis_pin", v); } catch(e){} }
+function borrarPin(){ try { localStorage.removeItem("juanchis_pin"); } catch(e){} }
+function ahoraBogota(){ const n = new Date(); return new Date(n.getTime() + n.getTimezoneOffset()*60000 - 5*3600000); }
+function iso(d){ const p=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function fmt(n){ return "$" + Math.round(n).toLocaleString("es-CO"); }
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// Viernes de esta semana hasta que termina el viernes; también el anterior y el siguiente
+function llenarViernes(){
+  const b = ahoraBogota(), base = (5 - b.getDay() + 7) % 7, sel = $("viernes");
+  [base - 7, base, base + 7].forEach((dd, i) => {
+    const f = new Date(b); f.setDate(b.getDate() + dd);
+    const o = document.createElement("option"); o.value = iso(f);
+    o.textContent = "Viernes " + f.getDate() + " de " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : i === 1 ? " (esta semana)" : i === 0 ? " (pasado)" : " (siguiente)");
+    if (i === 1) o.selected = true; sel.appendChild(o);
+  });
+}
+
+// "para mañana viernes 18 de diciembre" si la entrega es mañana; si no, "para el viernes 18 de diciembre"
+function cuando(isoFecha){
+  const f = new Date(isoFecha + "T12:00:00"), hoy = ahoraBogota();
+  const man = new Date(hoy); man.setDate(hoy.getDate() + 1);
+  const texto = DIAS[f.getDay()] + " " + f.getDate() + " de " + MESES[f.getMonth()];
+  return iso(man) === isoFecha ? "para mañana " + texto : "para el " + texto;
+}
+
+function armarMensaje(){
+  if (!datos) return "";
+  return "Mamita cómo estás, " + cuando(datos.viernes) + " necesitamos " + datos.arepas + " arepas y " + datos.chorizos +
+    " chorizos... gracias gordita.. te amo";
+}
+
+function pintar(){
+  const j = datos, pedidos = j.pedidos;
+  $("sArepas").textContent = j.arepas; $("sChorizos").textContent = j.chorizos; $("sPedidos").textContent = pedidos.length;
+  const sinPagar = pedidos.filter(p => !p.pagado).length;
+  $("sResumen").textContent = j.bowls + " bowl(s) · ventas " + fmt(j.total) + (pedidos.length ? " · " + sinPagar + " sin pagar" : "");
+  $("lista").innerHTML = pedidos.length ? "" : '<p class="hint">No hay pedidos para ese viernes.</p>';
+  pedidos.forEach(p => {
+    const d = document.createElement("div"); d.className = "p";
+    const zona = String(p.entrega).replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,"").replace(/ - con nuestra distribuidora$/,"");
+    d.innerHTML = '<div class="linea"><b>' + esc(p.nombre) + '</b><span>' + esc(p.bowls) + ' bowl' + (p.bowls == 1 ? '' : 's') +
+      (Number(p.chorizos) ? ' · ' + esc(p.chorizos) + ' chor.' : '') + '</span></div>' +
+      '<div class="det">' + esc(zona) + (p.direccion ? ' · ' + esc(p.direccion) : '') +
+      ' <span class="tag">' + esc(p.estado) + '</span>' + (p.vendedora ? '<span class="tag s">' + esc(p.vendedora) + '</span>' : '') +
+      (p.pagado ? '<span class="tag pg">Pagado</span>' : '') + '</div>';
+    $("lista").appendChild(d);
+  });
+  if (!mensajeEditado) $("mensaje").value = armarMensaje();
+  estadoBoton();
+}
+
+function estadoBoton(){
+  const listo = !!datos && datos.arepas + datos.chorizos > 0;
+  $("enviar").disabled = !(listo && $("validado").checked && $("mensaje").value.trim());
+  $("paraQuien").textContent = !listo ? "No hay arepas ni chorizos para pedir ese viernes."
+    : !$("validado").checked ? "Marca la casilla cuando hayas revisado los pedidos."
+    : WHATSAPP_MAMA ? "Se abre el chat de mamá con el mensaje listo; toca Enviar en WhatsApp."
+    : "WhatsApp te pide escoger el contacto: elige a mamá y toca Enviar.";
+}
+
+async function cargar(){
+  $("lista").innerHTML = '<p class="hint">Cargando…</p>'; $("validado").checked = false; mensajeEditado = false;
+  try {
+    const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(pin) + "&viernes=" + $("viernes").value);
+    const j = await r.json();
+    if (!j.ok) {
+      if (/PIN/.test(j.error || "")) { borrarPin(); location.reload(); return; }
+      $("lista").innerHTML = '<p class="hint">' + esc(j.error || "Error") + '</p>'; return;
+    }
+    j.arepas = (Number(j.bowls) || 0) * AREPAS_POR_BOWL;
+    datos = j; pintar();
+  } catch(e) { $("lista").innerHTML = '<p class="hint">Sin conexión. Toca Actualizar.</p>'; }
+}
+
+function enviar(){
+  const texto = $("mensaje").value.trim(); if (!texto) return;
+  const url = "https://wa.me/" + (WHATSAPP_MAMA || "") + "?text=" + encodeURIComponent(texto);
+  window.location.href = url;
+  const m = $("msg"); m.className = "msg ok"; m.textContent = "Listo: se abrió WhatsApp con el pedido de " + datos.arepas + " arepas y " + datos.chorizos + " chorizos.";
+}
+
+async function entrar(v){
+  const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(v)).then(x => x.json()).catch(() => ({ ok: false, error: "Sin conexión" }));
+  return r.ok ? true : (r.error || "PIN incorrecto");
+}
+function abrir(){ $("pinBox").hidden = true; $("app").hidden = false; cargar(); }
+function init(){
+  llenarViernes();
+  $("viernes").addEventListener("change", cargar);
+  $("recargar").addEventListener("click", cargar);
+  $("validado").addEventListener("change", estadoBoton);
+  $("mensaje").addEventListener("input", () => { mensajeEditado = true; estadoBoton(); });
+  $("enviar").addEventListener("click", enviar);
+  $("salir").addEventListener("click", () => { borrarPin(); location.reload(); });
+  pin = leerPin();
+  if (pin) { abrir(); return; }
+  $("pinBox").hidden = false;
+  $("pinOk").addEventListener("click", async () => {
+    const v = $("pin").value.trim(); if (!v) return;
+    $("pinOk").disabled = true; $("pinOk").textContent = "Verificando…";
+    const r = await entrar(v);
+    $("pinOk").disabled = false; $("pinOk").textContent = "Entrar";
+    if (r === true) { pin = v; guardarPin(v); abrir(); }
+    else { const m = $("pinMsg"); m.className = "msg err"; m.textContent = r; }
+  });
+}
+init();
+
+// ---------- instalar como app (iPhone: Safari → Compartir → Agregar a inicio) ----------
+(function(){
+  const KEY = "juanchis_leo_no_instalar";
+  const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  let no = false; try { no = localStorage.getItem(KEY) === "1"; } catch(e){}
+  if (standalone || no) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const caja = document.getElementById("inst");
+  document.getElementById("instNo").addEventListener("click", () => { caja.hidden = true; try { localStorage.setItem(KEY, "1"); } catch(e){} });
+  if (ios) { document.getElementById("instIos").hidden = false; caja.hidden = false; return; }
+  let evento = null;
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault(); evento = ev; caja.hidden = false; document.getElementById("instBtn").hidden = false;
+  });
+  document.getElementById("instBtn").addEventListener("click", async () => { if (!evento) return; evento.prompt(); await evento.userChoice; caja.hidden = true; });
+})();
+</script>
+</body>
+</html>

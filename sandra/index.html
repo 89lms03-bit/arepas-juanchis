@@ -9,6 +9,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="../img/icono-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pedidos Sandra">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +65,11 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:6px}
 .stats div{background:#FBF8EC;border-radius:14px;padding:10px 4px}
 .stats small{display:block;font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.inst{background:#FFF0C7;border:2px solid var(--navy);border-radius:20px;padding:14px 16px;margin-bottom:14px}
+.inst h2{font-size:15px;margin:0 0 6px;color:var(--navy);letter-spacing:0;text-transform:none}
+.inst ol{margin:6px 0 10px;padding-left:22px;font-size:15px}.inst li{margin:4px 0}
+.inst .ico{display:inline-flex;vertical-align:-4px;width:20px;height:20px}
+.inst .fila{display:flex;gap:8px}
 [hidden]{display:none!important}
 #pinBox{max-width:380px;margin:40px auto;text-align:center}
 </style>
@@ -84,6 +92,21 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
     <button class="btn" type="button" id="salir" aria-label="Cerrar sesión en este celular">Salir</button>
   </header>
 
+<div class="inst" id="inst" hidden>
+  <h2 id="instTit">Instala esta app en el celular</h2>
+  <div id="instIos" hidden>
+    <ol>
+      <li>Ábrela en <b>Safari</b> (no en Chrome ni dentro de WhatsApp).</li>
+      <li>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg> abajo en la barra (en iPad, arriba).</li>
+      <li>Baja y toca <b>Agregar a inicio</b> (o <b>Agregar a pantalla de inicio</b>) y luego <b>Agregar</b>.</li>
+      <li>Ábrela desde el ícono nuevo y escribe el PIN una vez más.</li>
+    </ol>
+  </div>
+  <div class="fila">
+    <button class="btn primary" id="instBtn" type="button" hidden style="flex:1">Instalar</button>
+    <button class="btn" id="instNo" type="button" style="flex:1">Ya la instalé / Ahora no</button>
+  </div>
+</div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
     <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos del viernes</button>
@@ -434,6 +457,23 @@ async function init(){
   });
 }
 init();
+
+// ---------- instalar como app (iPhone: Safari → Compartir → Agregar a inicio) ----------
+(function(){
+  const KEY = "juanchis_sandra_no_instalar";
+  const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  let no = false; try { no = localStorage.getItem(KEY) === "1"; } catch(e){}
+  if (standalone || no) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const caja = document.getElementById("inst");
+  document.getElementById("instNo").addEventListener("click", () => { caja.hidden = true; try { localStorage.setItem(KEY, "1"); } catch(e){} });
+  if (ios) { document.getElementById("instIos").hidden = false; caja.hidden = false; return; }
+  let evento = null;
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault(); evento = ev; caja.hidden = false; document.getElementById("instBtn").hidden = false;
+  });
+  document.getElementById("instBtn").addEventListener("click", async () => { if (!evento) return; evento.prompt(); await evento.userChoice; caja.hidden = true; });
+})();
 </script>
 </body>
 </html>
