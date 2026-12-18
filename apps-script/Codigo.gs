@@ -163,6 +163,32 @@ function doPost(e) {
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (d.web) return salida_({ ok: false }); // campo trampa anti-spam
+    // Registrar lo que se le pide a Papás (botón "Enviar a Papás" del módulo de Leo): una fila por fecha de entrega
+    if (d.accion === 'papas') {
+      if (!pinValido_(d.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
+      const fecha = viernesElegido_(d.viernes);
+      if (!fecha) return salida_({ ok: false, error: 'Fecha no válida' });
+      const pp = libro_().getSheetByName('Papás');
+      if (!pp) return salida_({ ok: false, error: 'Falta la pestaña Papás' });
+      const clave = Utilities.formatDate(fecha, ZONA, 'yyyy-MM-dd');
+      const cant_ = (x) => { const n = Math.floor(Number(x)); return isFinite(n) && n > 0 && n < 100000 ? n : 0; };
+      const arepas = cant_(d.arepas), chorizos = cant_(d.chorizos);
+      const hoyD = Utilities.parseDate(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'), ZONA, 'yyyy-MM-dd');
+      const n = Math.max(pp.getLastRow() - 1, 0);
+      const filasA = n ? pp.getRange(2, 1, n, 1).getValues() : [];
+      let fila = 0;
+      for (let i = 0; i < filasA.length; i++) {
+        const v = filasA[i][0];
+        if (v instanceof Date && Utilities.formatDate(v, ZONA, 'yyyy-MM-dd') === clave) { fila = i + 2; break; }
+      }
+      if (!fila) {                      // primera fila vacía en A (las casillas G:H ya existen)
+        fila = 2; while (pp.getRange(fila, 1).getValue() !== '') fila++;
+      }
+      pp.getRange(fila, 1, 1, 3).setValues([[fecha, hoyD, arepas]]);
+      pp.getRange(fila, 5).setValue(chorizos);
+      if (pp.getRange(fila, 7).getDataValidation() === null) pp.getRange(fila, 7, 1, 2).insertCheckboxes();
+      return salida_({ ok: true, fecha: clave, arepas: arepas, chorizos: chorizos });
+    }
     // Cambiar el estado de un pedido (cancelar, entregar, reactivar) desde el módulo de Sandra
     if (d.accion === 'estado') {
       if (!pinValido_(d.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
@@ -402,6 +428,53 @@ function actualizarContabilidad() {
   ped.getRange('Z1').setNote('Pedidos de Fusagasugá / La Calera: lo que la vendedora nos debe pagar (precio a la vendedora × cantidad).');
   ped.getRange('AA1').setNote('Lo que gana la vendedora en ese pedido (precio al cliente − lo que nos paga).');
   ped.setColumnWidth(25, 170); ped.setColumnWidth(26, 150); ped.setColumnWidth(27, 140);
+
+  // --- Pedidos: cómo pagó el cliente (AB:AE) y cuadre (AF:AG) ---
+  if (ped.getMaxColumns() < 33) ped.insertColumnsAfter(ped.getMaxColumns(), 33 - ped.getMaxColumns());
+  ped.getRange('AB1:AE1').setValues([['Nequi', 'Daviplata', 'Billetes', 'Monedas']]);
+  // Lo que debe pagar: venta + domicilio cobrado (si es de una vendedora, lo que ella nos paga)
+  ped.getRange('AF1').setFormula(fx_('={"Total recibido";ARRAYFORMULA(IF(A2:A="","",N(AB2:AB)+N(AC2:AC)+N(AD2:AD)+N(AE2:AE)))}'));
+  ped.getRange('AG1').setFormula(fx_('={"Cuadre del pago";ARRAYFORMULA(IF(A2:A="","",IF(R2:R="Cancelado","",IF(AF2:AF=0,"Sin registrar",' +
+    'IF(AF2:AF>=IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V,IF(AF2:AF=IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V,"OK","OK · vueltas $"&FIXED(AF2:AF-IF(Y2:Y<>"",Z2:Z,M2:M)-V2:V,0)),' +
+    '"Falta $"&FIXED(IF(Y2:Y<>"",Z2:Z,M2:M)+V2:V-AF2:AF,0))))))}'));
+  estiloEncabezado_(ped.getRange('AB1:AG1'));
+  ped.getRange('AB1:AE1').setBackground('#1F7A4D');
+  ped.getRange('AB2:AF').setNumberFormat(MON);
+  ped.getRange('AB2:AE').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('Valor en pesos, sin puntos. Ej: 11000').build());
+  ped.getRange('AB1').setNote('Cómo pagó el cliente: escribe cuánto llegó por cada medio. La suma (AF) debe ser igual o mayor que la venta + domicilio cobrado (si es mayor, la diferencia son vueltas).');
+  ped.setColumnWidths(28, 4, 110); ped.setColumnWidth(32, 130); ped.setColumnWidth(33, 170);
+  const reglas = ped.getConditionalFormatRules().filter(r => !r.getRanges().some(g => g.getA1Notation().indexOf('AG') === 0));
+  const rg = ped.getRange('AG2:AG');
+  reglas.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith('Falta').setBackground('#F9BEBE').setFontColor('#9B1C1C').setBold(true).setRanges([rg]).build());
+  reglas.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith('OK').setBackground('#CAECC8').setFontColor('#1F5E2E').setRanges([rg]).build());
+  ped.setConditionalFormatRules(reglas);
+
+  // --- Papás: lo que se le pide y se le debe a papá (arepas) y a mamá (chorizos) ---
+  let pp = ss.getSheetByName('Papás');
+  if (!pp) pp = ss.insertSheet('Papás');
+  pp.getRange('A1:C1').setValues([['Fecha de entrega', 'Fecha del pedido', 'Arepas (papá)']]);
+  pp.getRange('D1').setFormula(fx_(`={"Le debemos a papá";ARRAYFORMULA(IF(C2:C="","",C2:C*'Parámetros'!B8))}`));
+  pp.getRange('E1').setValue('Chorizos (mamá)');
+  pp.getRange('F1').setFormula(fx_(`={"Le debemos a mamá";ARRAYFORMULA(IF(E2:E="","",E2:E*'Parámetros'!B5))}`));
+  pp.getRange('G1:I1').setValues([['Pagado a papá', 'Pagado a mamá', 'Notas']]);
+  estiloEncabezado_(pp.getRange('A1:I1'));
+  pp.setFrozenRows(1);
+  pp.getRange('A2:B').setNumberFormat('ddd dd/mm/yyyy');
+  pp.getRange('D2:D').setNumberFormat(MON); pp.getRange('F2:F').setNumberFormat(MON);
+  pp.getRange('G2:H200').insertCheckboxes();
+  pp.getRange('K1:L1').setValues([['Resumen', '']]);
+  pp.getRange('K2:K4').setValues([['Le debemos a papá'], ['Le debemos a mamá'], ['Total por pagar']]);
+  pp.getRange('L2').setFormula(fx_('=SUMIFS(D2:D,G2:G,FALSE)'));
+  pp.getRange('L3').setFormula(fx_('=SUMIFS(F2:F,H2:H,FALSE)'));
+  pp.getRange('L4').setFormula('=L2+L3');
+  pp.getRange('L2:L4').setNumberFormat(MON);
+  estiloEncabezado_(pp.getRange('K1:L1'));
+  pp.getRange('K4:L4').setFontWeight('bold');
+  pp.getRange('A1').setNote('Se llena solo cuando Leo toca "Enviar a Papás" en su módulo (una fila por fecha de entrega). También puedes escribir filas a mano.');
+  pp.getRange('D1').setNote('Arepas × costo por arepa (Parámetros B8, hoy $1.000).');
+  pp.getRange('F1').setNote('Chorizos × costo por chorizo (Parámetros B5).');
+  pp.setColumnWidths(1, 2, 140); pp.setColumnWidths(3, 6, 130); pp.setColumnWidth(9, 220); pp.setColumnWidth(11, 170); pp.setColumnWidth(12, 120);
   ped.getRange('V1').setNote('Lo que el cliente te paga por el domicilio (ej. cuando es "Otro lugar"). En zonas gratis: 0.');
   ped.getRange('W1').setNote('Lo que TÚ pagas por llevar el pedido (InDrive, DiDi, etc.).');
   ped.setColumnWidth(22, 130); ped.setColumnWidth(23, 120);
@@ -468,9 +541,9 @@ function actualizarContabilidad() {
     ['Total ingresos', '=B5+B6'],                                                             // 7
     ['', ''],                                                                                 // 8
     ['COSTOS Y GASTOS (lo que sale de tu bolsillo)', ''],                                     // 9
-    ['Compra de arepas', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")'],                      // 10
+    ['Compra de arepas (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")+SUM('Papás'!D2:D)`], // 10
     ['Compra de bowls (paquetes)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Paquete de bowls")'],  // 11
-    ['Compra de chorizos', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")'],                  // 12
+    ['Compra de chorizos (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")+SUM('Papás'!F2:F)`], // 12
     ['Otros insumos', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Otro insumo")'],                    // 13
     ['Domicilios de insumos (lo que te traen)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Domicilio de insumos")'], // 14
     ['Domicilios a clientes (lo que pagas)', `=SUMIFS(Pedidos!W2:W,Pedidos!R2:R,${NC})`],     // 15
@@ -489,7 +562,7 @@ function actualizarContabilidad() {
     ['Ganancia por chorizo', "='Parámetros'!B3-'Parámetros'!B5"],                             // 28
     ['', ''],                                                                                 // 29
     ['INVENTARIO (aproximado)', ''],                                                          // 30
-    ['Arepas compradas', '=SUMIFS(Compras!C2:C,Compras!B2:B,"Arepas")'],                      // 31
+    ['Arepas compradas', `=SUMIFS(Compras!C2:C,Compras!B2:B,"Arepas")+SUM('Papás'!C2:C)`],     // 31
     ['Arepas vendidas', `=SUMIFS(Pedidos!I2:I,Pedidos!R2:R,${NC})*'Parámetros'!B6`],          // 32
     ['Arepas disponibles', '=B31-B32'],                                                       // 33
     ['Bowls (empaques) comprados', '=SUMIFS(Compras!C2:C,Compras!B2:B,"Paquete de bowls")'],  // 34
@@ -502,32 +575,47 @@ function actualizarContabilidad() {
     ['Arepas a preparar', "=B40*'Parámetros'!B6"],                                            // 41
     ['Chorizos', `=SUMIFS(Pedidos!J2:J,Pedidos!C2:C,B38,Pedidos!R2:R,${NC})`],                // 42
     ['Ventas de ese viernes', `=SUMIFS(Pedidos!M2:M,Pedidos!C2:C,B38,Pedidos!R2:R,${NC})`],   // 43
-    ['Pedidos sin confirmar', '=COUNTIFS(Pedidos!C2:C,B38,Pedidos!R2:R,"Nuevo")']             // 44
+    ['Pedidos sin confirmar', '=COUNTIFS(Pedidos!C2:C,B38,Pedidos!R2:R,"Nuevo")'],            // 44
+    ['', ''],                                                                                 // 45
+    ['CÓMO TE PAGARON (todo el tiempo)', ''],                                                 // 46
+    ['Nequi', `=SUMIFS(Pedidos!AB2:AB,Pedidos!R2:R,${NC})`],                                  // 47
+    ['Daviplata', `=SUMIFS(Pedidos!AC2:AC,Pedidos!R2:R,${NC})`],                              // 48
+    ['Efectivo: billetes', `=SUMIFS(Pedidos!AD2:AD,Pedidos!R2:R,${NC})`],                     // 49
+    ['Efectivo: monedas', `=SUMIFS(Pedidos!AE2:AE,Pedidos!R2:R,${NC})`],                      // 50
+    ['Total recibido', '=SUM(B47:B50)'],                                                      // 51
+    ['Pedidos con pago que no cuadra', `=COUNTIF(Pedidos!AG2:AG,"Falta*")`],                   // 52
+    ['', ''],                                                                                 // 53
+    ['PAPÁS (proveedores)', ''],                                                              // 54
+    ['Le debemos a papá (arepas)', `=SUMIFS('Papás'!D2:D,'Papás'!G2:G,FALSE)`],               // 55
+    ['Le debemos a mamá (chorizos)', `=SUMIFS('Papás'!F2:F,'Papás'!H2:H,FALSE)`],             // 56
+    ['Total por pagar a Papás', '=B55+B56']                                                   // 57
   ];
   t.getRange(3, 1, filas.length, 2).setValues(filas.map(f => [f[0], '']));
   filas.forEach((f, i) => { if (f[1]) t.getRange(3 + i, 2).setFormula(fx_(f[1])); });
-  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43'].forEach(r => t.getRange(r).setNumberFormat(MON));
+  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43', 'B47:B51', 'B55:B57'].forEach(r => t.getRange(r).setNumberFormat(MON));
   t.getRange('B20').setNumberFormat('0.0%');
   t.getRange('B38').setNumberFormat('dddd dd "de" mmmm');
-  [3, 9, 23, 30, 38].forEach(r => t.getRange(r, 1, 1, 2).setBackground(NAVYc).setFontColor(YELc).setFontWeight('bold'));
-  [7, 17].forEach(r => t.getRange(r, 1, 1, 2).setFontWeight('bold'));
+  [3, 9, 23, 30, 38, 46, 54].forEach(r => t.getRange(r, 1, 1, 2).setBackground(NAVYc).setFontColor(YELc).setFontWeight('bold'));
+  [7, 17, 51, 57].forEach(r => t.getRange(r, 1, 1, 2).setFontWeight('bold'));
   t.getRange('A19:B19').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.setColumnWidth(1, 300); t.setColumnWidth(2, 200);
   const guia = [['Cómo usar:'],
-    ['1. Cada compra va en Compras: para arepas y chorizos basta la cantidad; para bowls escribe lo que pagaste.'],
+    ['1. Arepas y chorizos de Papás: se anotan solos en la pestaña Papás cuando Leo envía el pedido. En Compras van bowls, domicilios y otros.'],
     ['2. Lo que pagas para que te traigan las arepas: Compras → tipo "Domicilio de insumos".'],
     ['3. Domicilio de un pedido al cliente: en Pedidos, columnas V (cobrado) y W (lo que pagaste).'],
     ['4. El costo por bowl se calcula solo (arepas × $1.000 + empaque del último paquete).'],
     ['5. Llena en Parámetros el costo por chorizo (celda amarilla).'],
     ['6. Cambia el estado a Confirmado / Entregado y marca Pagado. Cancelado no suma.'],
     ['7. Publicidad, ollas, gas y otros: pestaña Gastos.'],
-    ['8. Fusagasugá y La Calera: la venta se asigna a la vendedora (pestañas Vendedoras y Por vendedora).']];
+    ['8. Fusagasugá y La Calera: la venta se asigna a la vendedora (pestañas Vendedoras y Por vendedora).'],
+    ['9. Cómo pagó cada cliente: en Pedidos, columnas AB a AE (Nequi, Daviplata, billetes, monedas). La columna AG dice si cuadra.'],
+    ['10. Cuando le pagues a papá o a mamá, marca la casilla en la pestaña Papás.']];
   t.getRange(3, 4, guia.length, 1).setValues(guia);
   t.getRange('D3').setFontWeight('bold').setFontColor(NAVYc);
   t.setColumnWidth(4, 560);
 
   // Orden de pestañas
-  [HOJAS.tablero, HOJAS.pedidos, 'Compras', HOJAS.semanal, 'Por vendedora', 'Vendedoras', HOJAS.gastos, HOJAS.params].forEach((n, i) => {
+  [HOJAS.tablero, HOJAS.pedidos, 'Papás', 'Compras', HOJAS.semanal, 'Por vendedora', 'Vendedoras', HOJAS.gastos, HOJAS.params].forEach((n, i) => {
     ss.setActiveSheet(ss.getSheetByName(n)); ss.moveActiveSheet(i + 1);
   });
   ss.setActiveSheet(t);

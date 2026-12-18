@@ -237,11 +237,27 @@ async function cargar(){
   } catch(e) { $("lista").innerHTML = '<p class="hint">Sin conexión. Toca Actualizar.</p>'; }
 }
 
-function enviar(){
-  const texto = $("mensaje").value.trim(); if (!texto) return;
-  const url = "https://wa.me/" + (WHATSAPP_MAMA || "") + "?text=" + encodeURIComponent(texto);
-  window.location.href = url;
-  const m = $("msg"); m.className = "msg ok"; m.textContent = "Listo: se abrió WhatsApp con el pedido de " + datos.arepas + " arepas y " + datos.chorizos + " chorizos.";
+async function enviar(){
+  const texto = $("mensaje").value.trim(); if (!texto || !datos) return;
+  const m = $("msg"), bt = $("enviar");
+  bt.disabled = true; bt.textContent = "Anotando en la hoja…";
+  // 1) anota en la pestaña Papás lo que se le pide a papá (arepas) y a mamá (chorizos)
+  let anotado = false;
+  try {
+    const r = await Promise.race([
+      fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ accion: "papas", pin, viernes: datos.viernes, arepas: datos.arepas, chorizos: datos.chorizos }) }).then(x => x.json()),
+      new Promise((_, no) => setTimeout(() => no(new Error("tiempo")), 8000))
+    ]);
+    anotado = !!r.ok;
+  } catch (e) {}
+  bt.disabled = false; bt.textContent = "Enviar a Papás por WhatsApp";
+  m.className = anotado ? "msg ok" : "msg err";
+  m.textContent = anotado
+    ? "Anotado en la hoja (pestaña Papás): " + datos.arepas + " arepas para papá y " + datos.chorizos + " chorizos para mamá. Se abrió WhatsApp."
+    : "Se abrió WhatsApp, pero no pude anotarlo en la hoja. Vuelve a tocar el botón cuando tengas buena señal.";
+  // 2) abre WhatsApp con el mensaje
+  window.location.href = "https://wa.me/" + (WHATSAPP_MAMA || "") + "?text=" + encodeURIComponent(texto);
 }
 
 async function entrar(v){
