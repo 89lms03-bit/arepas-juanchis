@@ -184,8 +184,9 @@ function doPost(e) {
       if (!fila) {                      // primera fila vacía en A (las casillas G:H ya existen)
         fila = 2; while (pp.getRange(fila, 1).getValue() !== '') fila++;
       }
-      pp.getRange(fila, 1, 1, 3).setValues([[fecha, hoyD, arepas]]);
-      pp.getRange(fila, 5).setValue(chorizos);
+      const prm = libro_().getSheetByName(HOJAS.params);
+      const cArepa = Number(prm.getRange('B8').getValue()) || 0, cChorizo = Number(prm.getRange('B5').getValue()) || 0;
+      pp.getRange(fila, 1, 1, 6).setValues([[fecha, hoyD, arepas, arepas * cArepa, chorizos, chorizos * cChorizo]]);
       if (pp.getRange(fila, 7).getDataValidation() === null) pp.getRange(fila, 7, 1, 2).insertCheckboxes();
       return salida_({ ok: true, fecha: clave, arepas: arepas, chorizos: chorizos });
     }
@@ -415,6 +416,12 @@ function actualizarContabilidad() {
   p.getRange('B8').setBackground('#FFF3C4');
   p.getRange('B5').setBackground('#FFF3C4');
 
+  // --- Ganancia acumulada antes del sistema ---
+  if (String(p.getRange('A10').getValue()) !== 'Ganancia antes del sistema') {
+    p.getRange('A10:C10').setValues([['Ganancia antes del sistema', 0, 'Ganancia de las ventas anteriores a la página y los módulos (dic 2026). Se suma en el Tablero.']]);
+  }
+  p.getRange('B10').setNumberFormat(MON).setBackground('#FFF3C4');
+
   // --- Vendedoras (distribuidoras por zona) ---
   let vd = ss.getSheetByName('Vendedoras');
   if (!vd) {
@@ -468,9 +475,9 @@ function actualizarContabilidad() {
   let pp = ss.getSheetByName('Papás');
   if (!pp) pp = ss.insertSheet('Papás');
   pp.getRange('A1:C1').setValues([['Fecha de entrega', 'Fecha del pedido', 'Arepas (papá)']]);
-  pp.getRange('D1').setFormula(fx_(`={"Le debemos a papá";ARRAYFORMULA(IF(C2:C="","",C2:C*'Parámetros'!B8))}`));
+  pp.getRange('D1').setValue('Le debemos a papá');
   pp.getRange('E1').setValue('Chorizos (mamá)');
-  pp.getRange('F1').setFormula(fx_(`={"Le debemos a mamá";ARRAYFORMULA(IF(E2:E="","",E2:E*'Parámetros'!B5))}`));
+  pp.getRange('F1').setValue('Le debemos a mamá');
   pp.getRange('G1:I1').setValues([['Pagado a papá', 'Pagado a mamá', 'Notas']]);
   estiloEncabezado_(pp.getRange('A1:I1'));
   pp.setFrozenRows(1);
@@ -486,8 +493,8 @@ function actualizarContabilidad() {
   estiloEncabezado_(pp.getRange('K1:L1'));
   pp.getRange('K4:L4').setFontWeight('bold');
   pp.getRange('A1').setNote('Se llena solo cuando Leo toca "Enviar a Papás" en su módulo (una fila por fecha de entrega). También puedes escribir filas a mano.');
-  pp.getRange('D1').setNote('Arepas × costo por arepa (Parámetros B8, hoy $1.000).');
-  pp.getRange('F1').setNote('Chorizos × costo por chorizo (Parámetros B5).');
+  pp.getRange('D1').setNote('Lo calcula el módulo de Leo: arepas × costo por arepa (Parámetros B8). Para un saldo anterior escribe el valor en pesos y en Notas "Saldo anterior".');
+  pp.getRange('F1').setNote('Lo calcula el módulo de Leo: chorizos × costo por chorizo (Parámetros B5). Para un saldo anterior escribe el valor en pesos y en Notas "Saldo anterior".');
   pp.setColumnWidths(1, 2, 140); pp.setColumnWidths(3, 6, 130); pp.setColumnWidth(9, 220); pp.setColumnWidth(11, 170); pp.setColumnWidth(12, 120);
   ped.getRange('V1').setNote('Lo que el cliente te paga por el domicilio (ej. cuando es "Otro lugar"). En zonas gratis: 0.');
   ped.getRange('W1').setNote('Lo que TÚ pagas por llevar el pedido (InDrive, DiDi, etc.).');
@@ -558,9 +565,9 @@ function actualizarContabilidad() {
     ['Total ingresos', '=B5+B6'],                                                             // 7
     ['', ''],                                                                                 // 8
     ['COSTOS Y GASTOS (lo que sale de tu bolsillo)', ''],                                     // 9
-    ['Compra de arepas (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")+SUM('Papás'!D2:D)`], // 10
+    ['Compra de arepas (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")+SUMIFS('Papás'!D2:D,'Papás'!I2:I,"<>Saldo anterior*")`], // 10
     ['Compra de bowls (paquetes)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Paquete de bowls")'],  // 11
-    ['Compra de chorizos (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")+SUM('Papás'!F2:F)`], // 12
+    ['Compra de chorizos (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")+SUMIFS('Papás'!F2:F,'Papás'!I2:I,"<>Saldo anterior*")`], // 12
     ['Otros insumos', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Otro insumo")'],                    // 13
     ['Domicilios de insumos (lo que te traen)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Domicilio de insumos")'], // 14
     ['Domicilios a clientes (lo que pagas)', `=SUMIFS(Pedidos!W2:W,Pedidos!R2:R,${NC})`],     // 15
@@ -605,15 +612,21 @@ function actualizarContabilidad() {
     ['PAPÁS (proveedores)', ''],                                                              // 54
     ['Le debemos a papá (arepas)', `=SUMIFS('Papás'!D2:D,'Papás'!G2:G,FALSE)`],               // 55
     ['Le debemos a mamá (chorizos)', `=SUMIFS('Papás'!F2:F,'Papás'!H2:H,FALSE)`],             // 56
-    ['Total por pagar a Papás', '=B55+B56']                                                   // 57
+    ['Total por pagar a Papás', '=B55+B56'],                                                  // 57
+    ['', ''],                                                                                 // 58
+    ['GANANCIA ACUMULADA', ''],                                                               // 59
+    ['Antes del sistema (ventas anteriores)', "='Parámetros'!B10"],                           // 60
+    ['Con el sistema (ganancia neta de arriba)', '=B19'],                                     // 61
+    ['Ganancia total del negocio', '=B60+B61']                                                // 62
   ];
   t.getRange(3, 1, filas.length, 2).setValues(filas.map(f => [f[0], '']));
   filas.forEach((f, i) => { if (f[1]) t.getRange(3 + i, 2).setFormula(fx_(f[1])); });
-  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43', 'B47:B51', 'B55:B57'].forEach(r => t.getRange(r).setNumberFormat(MON));
+  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43', 'B47:B51', 'B55:B57', 'B60:B62'].forEach(r => t.getRange(r).setNumberFormat(MON));
   t.getRange('B20').setNumberFormat('0.0%');
   t.getRange('B38').setNumberFormat('dddd dd "de" mmmm');
-  [3, 9, 23, 30, 38, 46, 54].forEach(r => t.getRange(r, 1, 1, 2).setBackground(NAVYc).setFontColor(YELc).setFontWeight('bold'));
+  [3, 9, 23, 30, 38, 46, 54, 59].forEach(r => t.getRange(r, 1, 1, 2).setBackground(NAVYc).setFontColor(YELc).setFontWeight('bold'));
   [7, 17, 51, 57].forEach(r => t.getRange(r, 1, 1, 2).setFontWeight('bold'));
+  t.getRange('A62:B62').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.getRange('A19:B19').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.setColumnWidth(1, 300); t.setColumnWidth(2, 200);
   const guia = [['Cómo usar:'],
@@ -638,6 +651,28 @@ function actualizarContabilidad() {
   ss.setActiveSheet(t);
   SpreadsheetApp.flush();
   Logger.log('Contabilidad actualizada.');
+}
+
+// Saldos de antes del sistema (dados por Leo el 18 dic 2026). Se puede ejecutar varias veces: no duplica.
+function cargarSaldosIniciales() {
+  const ss = libro_();
+  const p = ss.getSheetByName(HOJAS.params);
+  if (!(Number(p.getRange('B10').getValue()) > 0)) p.getRange('B10').setValue(121400);
+  const pp = ss.getSheetByName('Papás');
+  const n = Math.max(ultimaFilaReal_(pp) - 1, 0);
+  const notas = n ? pp.getRange(2, 9, n, 1).getValues().map(r => String(r[0])) : [];
+  if (notas.some(t => /^Saldo anterior/.test(t))) { Logger.log('Los saldos ya estaban.'); return; }
+  const f = Utilities.parseDate('2026-12-17', ZONA, 'yyyy-MM-dd');
+  const filas = [
+    [f, f, '', 282000, '', 59180, false, false, 'Saldo anterior (antes del sistema)'],
+    [f, f, '', '', '', 46000, false, false, 'Saldo anterior (antes del sistema)']
+  ];
+  const fila = ultimaFilaReal_(pp) + 1;
+  pp.getRange(fila, 1, filas.length, 9).setValues(filas);
+  pp.getRange(fila, 7, filas.length, 2).insertCheckboxes();
+  pp.getRange(fila, 4, filas.length, 1).setNumberFormat('$#,##0');
+  pp.getRange(fila, 6, filas.length, 1).setNumberFormat('$#,##0');
+  Logger.log('Saldos cargados.');
 }
 
 // Borra solo los pedidos de prueba (ID que empieza por "PRUEBA"). No toca pedidos reales.
