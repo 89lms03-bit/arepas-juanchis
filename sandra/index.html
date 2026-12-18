@@ -105,7 +105,8 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
   </div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
-    <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos y cancelaciones</button>
+    <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos</button>
+    <button role="tab" aria-selected="false" id="tPlata" type="button">Plata</button>
   </div>
 
   <div class="msg" id="msg" role="status"></div>
@@ -183,6 +184,64 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
       <div class="lista" id="lista"></div>
       <div style="height:10px"></div>
       <button class="btn" type="button" id="recargar" style="width:100%">Actualizar</button>
+    </div>
+  </section>
+
+  <section id="vPlata" hidden>
+    <div class="card">
+      <h2>Le debemos a Papás</h2>
+      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+        <div><small>Papá</small><span class="big" id="pPapa" style="font-size:22px">–</span></div>
+        <div><small>Mamá</small><span class="big" id="pMama" style="font-size:22px">–</span></div>
+        <div><small>Total</small><span class="big" id="pTotal" style="font-size:22px">–</span></div>
+      </div>
+    </div>
+
+    <form class="card" id="fPlata" novalidate>
+      <h2>Anotar plata</h2>
+      <fieldset style="border:0;padding:0;margin:0">
+        <legend class="sr" style="position:absolute;left:-9999px">Qué pasó</legend>
+        <div class="chips" id="mTipos">
+          <label><input type="radio" name="mtipo" value="pago_papa">Le pagamos a papá</label>
+          <label><input type="radio" name="mtipo" value="pago_mama">Le pagamos a mamá</label>
+          <label><input type="radio" name="mtipo" value="bowls_mama">Mamá compró bowls</label>
+          <label><input type="radio" name="mtipo" value="domicilio">Domicilio para traer el pedido</label>
+          <label><input type="radio" name="mtipo" value="gasto">Gasto de la casa</label>
+        </div>
+      </fieldset>
+
+      <div id="mBowlsBox" hidden>
+        <label for="mCantidad">¿Cuántos bowls?</label>
+        <input id="mCantidad" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej: 50">
+      </div>
+
+      <div id="mGastoBox" hidden>
+        <label>¿En qué se gastó?</label>
+        <div class="chips">
+          <label><input type="radio" name="mcat" value="Empleada">Empleada</label>
+          <label><input type="radio" name="mcat" value="Mercado">Mercado</label>
+          <label><input type="radio" name="mcat" value="Servicios">Servicios</label>
+          <label><input type="radio" name="mcat" value="Transporte">Transporte</label>
+          <label><input type="radio" name="mcat" value="Otro" checked>Otro</label>
+        </div>
+        <label for="mConcepto">Detalle (opcional)</label>
+        <input id="mConcepto" type="text" maxlength="120" placeholder="Ej: mercado de la semana">
+      </div>
+
+      <label for="mValor" id="mValorLbl">Valor</label>
+      <input id="mValor" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej: 50000 (sin puntos)">
+      <label for="mFecha">Fecha</label>
+      <input id="mFecha" type="date">
+      <label for="mNota">Nota (opcional)</label>
+      <input id="mNota" type="text" maxlength="200" placeholder="Ej: por Nequi">
+      <div style="height:14px"></div>
+      <button class="btn primary" type="submit" id="mGuardar" style="width:100%">Guardar</button>
+      <div class="msg" id="mMsg" role="status" style="margin-top:12px"></div>
+    </form>
+
+    <div class="card">
+      <h2>Últimos movimientos</h2>
+      <div class="lista" id="mLista"><p class="hint">Cargando…</p></div>
     </div>
   </section>
 </main>
@@ -442,10 +501,64 @@ async function cambiarEstado(p, estado, bt){
 
 // ---------- arranque ----------
 function vista(cual){
-  const nuevo = cual === "nuevo";
-  $("vNuevo").hidden = !nuevo; $("vSemana").hidden = nuevo; $("bar").hidden = !nuevo;
-  $("tNuevo").setAttribute("aria-selected", nuevo); $("tSemana").setAttribute("aria-selected", !nuevo);
-  if (!nuevo) cargarSemana();
+  $("vNuevo").hidden = cual !== "nuevo"; $("vSemana").hidden = cual !== "semana"; $("vPlata").hidden = cual !== "plata";
+  $("bar").hidden = cual !== "nuevo";
+  $("tNuevo").setAttribute("aria-selected", cual === "nuevo");
+  $("tSemana").setAttribute("aria-selected", cual === "semana");
+  $("tPlata").setAttribute("aria-selected", cual === "plata");
+  if (cual === "semana") cargarSemana();
+  if (cual === "plata") cargarPlata();
+}
+
+// ---------- plata: pagos a Papás, bowls de mamá, domicilios y gastos de la casa ----------
+const ETIQ_VALOR = { pago_papa: "¿Cuánto le pagaron a papá?", pago_mama: "¿Cuánto le pagaron a mamá?",
+  bowls_mama: "¿Cuánto costaron los bowls?", domicilio: "¿Cuánto costó el domicilio?", gasto: "¿Cuánto se gastó?" };
+function tipoPlata(){ const r = document.querySelector('input[name="mtipo"]:checked'); return r ? r.value : ""; }
+function ajustarPlata(){
+  const t = tipoPlata();
+  $("mBowlsBox").hidden = t !== "bowls_mama"; $("mGastoBox").hidden = t !== "gasto";
+  $("mValorLbl").textContent = ETIQ_VALOR[t] || "Valor";
+}
+function pintarPlata(j){
+  $("pPapa").textContent = fmt(j.papa); $("pMama").textContent = fmt(j.mama); $("pTotal").textContent = fmt(j.total);
+  const l = $("mLista"); l.innerHTML = "";
+  if (!j.movimientos || !j.movimientos.length) { l.innerHTML = '<p class="hint">Todavía no hay movimientos.</p>'; return; }
+  j.movimientos.forEach(m => {
+    const d = document.createElement("div"); d.className = "p";
+    const f = m.fecha ? new Date(m.fecha + "T12:00:00") : null;
+    d.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>' + String(m.texto).replace(/[<>&]/g, "") +
+      '</b><span>' + fmt(m.valor) + '</span></div><div class="hint" style="margin:2px 0 0">' +
+      (f ? f.getDate() + " " + MESES[f.getMonth()] : "") + '</div>';
+    l.appendChild(d);
+  });
+}
+async function cargarPlata(){
+  try {
+    const j = await fetch(API + "?accion=plata&pin=" + encodeURIComponent(pin)).then(r => r.json());
+    if (j.ok) pintarPlata(j); else $("mLista").innerHTML = '<p class="hint">' + (j.error || "Error") + '</p>';
+  } catch (e) { $("mLista").innerHTML = '<p class="hint">Sin conexión. Vuelve a abrir esta pestaña.</p>'; }
+}
+async function guardarPlata(ev){
+  ev.preventDefault();
+  const m = $("mMsg"), t = tipoPlata(), valor = Math.round(Number($("mValor").value));
+  const err = (x) => { m.className = "msg err"; m.textContent = x; };
+  if (!t) return err("Escoge qué pasó.");
+  if (t === "bowls_mama" && !(Number($("mCantidad").value) > 0)) return err("Escribe cuántos bowls compró.");
+  if (!(valor > 0)) return err("Escribe el valor, sin puntos. Ej: 50000");
+  const cat = document.querySelector('input[name="mcat"]:checked');
+  const bt = $("mGuardar"); bt.disabled = true; bt.textContent = "Guardando…";
+  try {
+    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({
+      accion: "movimiento", pin, tipo: t, valor, fecha: $("mFecha").value, cantidad: $("mCantidad").value,
+      categoria: cat ? cat.value : "Otro", concepto: $("mConcepto").value.trim(), nota: $("mNota").value.trim() }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "No se pudo guardar");
+    const NOMBRE = { pago_papa: "pago a papá", pago_mama: "pago a mamá", bowls_mama: "bowls de mamá", domicilio: "domicilio", gasto: "gasto de la casa" };
+    m.className = "msg ok"; m.textContent = "Guardado: " + NOMBRE[t] + " por " + fmt(valor) + ".";
+    $("mValor").value = ""; $("mCantidad").value = ""; $("mConcepto").value = ""; $("mNota").value = "";
+    pintarPlata(j);
+  } catch (e) { err("No se guardó: " + e.message + ". Revisa la señal e intenta de nuevo."); }
+  bt.disabled = false; bt.textContent = "Guardar";
 }
 async function entrar(v){
   const r = await fetch(API + "?accion=semana&pin=" + encodeURIComponent(v)).then(x => x.json()).catch(() => ({ ok: false, error: "Sin conexión" }));
@@ -460,6 +573,10 @@ async function init(){
   $("guardar").addEventListener("click", guardar);
   $("tNuevo").addEventListener("click", () => vista("nuevo"));
   $("tSemana").addEventListener("click", () => vista("semana"));
+  $("tPlata").addEventListener("click", () => vista("plata"));
+  document.querySelectorAll('input[name="mtipo"]').forEach(r => r.addEventListener("change", ajustarPlata));
+  $("fPlata").addEventListener("submit", guardarPlata);
+  $("mFecha").value = iso(ahoraBogota());
   $("recargar").addEventListener("click", cargarSemana);
   $("salir").addEventListener("click", () => { borrarPin(); location.reload(); });
   pin = leerPin();

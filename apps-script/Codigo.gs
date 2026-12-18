@@ -175,19 +175,53 @@ function doPost(e) {
       const arepas = cant_(d.arepas), chorizos = cant_(d.chorizos);
       const hoyD = Utilities.parseDate(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'), ZONA, 'yyyy-MM-dd');
       const n = Math.max(pp.getLastRow() - 1, 0);
-      const filasA = n ? pp.getRange(2, 1, n, 1).getValues() : [];
+      const filasA = n ? pp.getRange(2, 1, n, 9).getValues() : [];
       let fila = 0;
       for (let i = 0; i < filasA.length; i++) {
         const v = filasA[i][0];
-        if (v instanceof Date && Utilities.formatDate(v, ZONA, 'yyyy-MM-dd') === clave) { fila = i + 2; break; }
+        if (v instanceof Date && Utilities.formatDate(v, ZONA, 'yyyy-MM-dd') === clave && filasA[i][8] === 'Pedido a Papás') { fila = i + 2; break; }
       }
-      if (!fila) {                      // primera fila vacía en A (las casillas G:H ya existen)
-        fila = 2; while (pp.getRange(fila, 1).getValue() !== '') fila++;
-      }
+      if (!fila) fila = ultimaFilaReal_(pp) + 1;
       const prm = libro_().getSheetByName(HOJAS.params);
       const cArepa = Number(prm.getRange('B8').getValue()) || 0, cChorizo = Number(prm.getRange('B5').getValue()) || 0;
       pp.getRange(fila, 1, 1, 6).setValues([[fecha, hoyD, arepas, arepas * cArepa, chorizos, chorizos * cChorizo]]);
+      pp.getRange(fila, 9).setValue('Pedido a Papás');
       return salida_({ ok: true, fecha: clave, arepas: arepas, chorizos: chorizos });
+    }
+    // Plata (módulo de Sandra): pagos a papá/mamá, bowls de mamá, domicilio para traer el pedido, gastos de la casa
+    if (d.accion === 'movimiento') {
+      if (!pinValido_(d.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
+      const ssM = libro_();
+      const tipo = String(d.tipo || '');
+      const valor = Math.round(Number(d.valor));
+      if (!(valor > 0 && valor < 100000000)) return salida_({ ok: false, error: 'Escribe un valor mayor que cero' });
+      let fechaM = /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha || '')) ? Utilities.parseDate(d.fecha, ZONA, 'yyyy-MM-dd') : null;
+      if (!fechaM) fechaM = Utilities.parseDate(Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'), ZONA, 'yyyy-MM-dd');
+      const nota = txt_(d.nota, 200);
+      if (tipo === 'pago_papa' || tipo === 'pago_mama') {
+        const pg = ssM.getSheetByName('Pagos a Papás');
+        const f = ultimaFilaReal_(pg) + 1;
+        pg.getRange(f, 1, 1, 4).setValues([[fechaM, tipo === 'pago_papa' ? 'Papá' : 'Mamá', valor, nota]]);
+      } else if (tipo === 'bowls_mama') {
+        const cant = Math.floor(Number(d.cantidad));
+        if (!(cant > 0 && cant < 100000)) return salida_({ ok: false, error: 'Escribe cuántos bowls compró' });
+        const pp = ssM.getSheetByName('Papás');
+        const f = ultimaFilaReal_(pp) + 1;
+        pp.getRange(f, 1, 1, 9).setValues([[fechaM, fechaM, '', '', '', '', cant, valor, 'Bowls de mamá' + (nota ? ' · ' + nota : '')]]);
+      } else if (tipo === 'domicilio') {
+        const c = ssM.getSheetByName('Compras');
+        const f = ultimaFilaReal_(c) + 1;
+        c.getRange(f, 1, 1, 4).setValues([[fechaM, 'Domicilio de insumos', 1, valor]]);
+      } else if (tipo === 'gasto') {
+        const g = ssM.getSheetByName(HOJAS.gastos);
+        const cats = ['Empleada', 'Mercado', 'Servicios', 'Transporte', 'Otro'];
+        const cat = cats.indexOf(d.categoria) >= 0 ? d.categoria : 'Otro';
+        const f = ultimaFilaReal_(g) + 1;
+        g.getRange(f, 1, 1, 5).setValues([[fechaM, txt_(d.concepto, 120) || cat, cat, valor, nota]]);
+      } else {
+        return salida_({ ok: false, error: 'Tipo de movimiento no válido' });
+      }
+      return salida_(Object.assign({ ok: true }, plata_(ssM)));
     }
     // Cambiar el estado de un pedido (cancelar, entregar, reactivar) desde el módulo de Sandra
     if (d.accion === 'estado') {
@@ -274,6 +308,10 @@ function doPost(e) {
 // GET ?accion=semana&pin=XXXX → pedidos del próximo viernes (para el módulo de Sandra)
 function doGet(e) {
   const q = (e && e.parameter) || {};
+  if (q.accion === 'plata') {
+    if (!pinValido_(q.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
+    return salida_(Object.assign({ ok: true }, plata_(libro_())));
+  }
   if (q.accion !== 'semana') return salida_({ ok: true, mensaje: 'Servicio de pedidos de Las arepas de Juanchis activo' });
   if (!pinValido_(q.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
   const ss = libro_();
@@ -340,6 +378,22 @@ function vendedoraPorZona_(ss, entrega) {
   return null;
 }
 // Última fila con ID en la columna A (getLastRow cuenta filas con fórmulas vacías)
+// Saldos con Papás y últimos movimientos de plata (para el módulo de Sandra)
+function plata_(ss) {
+  SpreadsheetApp.flush();
+  const pp = ss.getSheetByName('Papás');
+  const saldo = pp.getRange('L4:N4').getValues()[0];
+  const mov = [];
+  const fmt = (v) => v instanceof Date ? Utilities.formatDate(v, ZONA, 'yyyy-MM-dd') : '';
+  const leer = (sh, cols) => { const n = ultimaFilaReal_(sh) - 1; return n > 0 ? sh.getRange(2, 1, n, cols).getValues() : []; };
+  leer(ss.getSheetByName('Pagos a Papás'), 4).forEach(r => mov.push({ fecha: fmt(r[0]), texto: 'Pago a ' + (r[1] === 'Papá' ? 'papá' : 'mamá'), valor: r[2], tipo: 'pago' }));
+  leer(pp, 9).forEach(r => { if (Number(r[6]) > 0) mov.push({ fecha: fmt(r[0]), texto: r[6] + ' bowls de mamá', valor: r[7], tipo: 'deuda' }); });
+  leer(ss.getSheetByName('Compras'), 5).forEach(r => { if (r[1] === 'Domicilio de insumos') mov.push({ fecha: fmt(r[0]), texto: 'Domicilio para traer el pedido', valor: r[4] || r[3], tipo: 'gasto' }); });
+  leer(ss.getSheetByName(HOJAS.gastos), 4).forEach(r => mov.push({ fecha: fmt(r[0]), texto: 'Casa: ' + (r[1] || r[2]), valor: r[3], tipo: 'casa' }));
+  mov.sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0);
+  return { papa: Number(saldo[0]) || 0, mama: Number(saldo[1]) || 0, total: Number(saldo[2]) || 0, movimientos: mov.slice(0, 12) };
+}
+
 function ultimaFilaReal_(sh) {
   const n = sh.getLastRow();
   if (n < 2) return 1;
@@ -406,9 +460,9 @@ function actualizarContabilidad() {
   const p = ss.getSheetByName(HOJAS.params);
   p.getRange('A8:C9').setValues([
     ['Costo por arepa', 1000, 'Lo que te cuesta cada arepa. Cámbialo si sube.'],
-    ['Costo empaque por bowl', '', 'Automático: último "Paquete de bowls" en Compras. Mientras no anoten uno, usa $1.000']
+    ['Costo empaque por bowl', '', 'Automático: valor de los últimos bowls que compró mamá. Mientras no anoten ninguno, usa $1.000']
   ]);
-  p.getRange('B9').setFormula(fx_('=IFERROR(INDEX(FILTER(Compras!F2:F,Compras!B2:B="Paquete de bowls"),COUNTIF(Compras!B2:B,"Paquete de bowls")),1000)'));
+  p.getRange('B9').setFormula(fx_(`=IFERROR(ARRAYFORMULA(LOOKUP(2,1/('Papás'!G2:G>0),'Papás'!H2:H/'Papás'!G2:G)),IFERROR(INDEX(FILTER(Compras!F2:F,Compras!B2:B="Paquete de bowls"),COUNTIF(Compras!B2:B,"Paquete de bowls")),1000))`));
   p.getRange('A4').setValue('Costo por bowl');
   p.getRange('B4').setFormula(fx_('=B6*B8+B9')).setBackground(null);
   p.getRange('C4').setValue('Automático: arepas por bowl × costo por arepa + empaque');
@@ -471,26 +525,32 @@ function actualizarContabilidad() {
   reglas.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith('OK').setBackground('#CAECC8').setFontColor('#1F5E2E').setRanges([rg]).build());
   ped.setConditionalFormatRules(reglas);
 
-  // --- Papás: cada pedido a papá (arepas) y a mamá (chorizos) suma a la deuda ---
+  // --- Papás: todo lo que se le debe a papá (arepas) y a mamá (chorizos y bowls) ---
   let pp = ss.getSheetByName('Papás');
   if (!pp) pp = ss.insertSheet('Papás');
-  if (String(pp.getRange('G1').getValue()) === 'Pagado a papá') {
-    // versión anterior (casillas de pagado): las notas pasan de I a G y se quitan las casillas
-    const n = Math.max(ultimaFilaReal_(pp) - 1, 0);
-    const notas = n ? pp.getRange(2, 9, n, 1).getValues() : [];
-    pp.getRange(2, 7, pp.getMaxRows() - 1, 6).clearDataValidations().clearContent();
-    pp.getRange('H1:L1').clearContent();
-    if (n) pp.getRange(2, 7, n, 1).setValues(notas);
+  const n0 = Math.max(ultimaFilaReal_(pp) - 1, 0);
+  if (String(pp.getRange('G1').getValue()) === 'Pagado a papá') {        // versión 1: casillas, notas en I
+    const notas = n0 ? pp.getRange(2, 9, n0, 1).getValues() : [];
+    pp.getRange(2, 7, pp.getMaxRows() - 1, 8).clearDataValidations().clearContent();
+    pp.getRange('G1:N1').clearContent();
+    if (n0) pp.getRange(2, 9, n0, 1).setValues(notas);
+  } else if (String(pp.getRange('G1').getValue()) === 'Notas') {      // versión 2: notas en G, saldo en I:L
+    const notas = n0 ? pp.getRange(2, 7, n0, 1).getValues() : [];
+    pp.getRange(2, 7, pp.getMaxRows() - 1, 8).clearContent();
+    pp.getRange('G1:N1').clearContent();
+    if (n0) pp.getRange(2, 9, n0, 1).setValues(notas);
   }
-  pp.getRange('A1:G1').setValues([['Fecha de entrega', 'Fecha del pedido', 'Arepas (papá)', 'Le debemos a papá', 'Chorizos (mamá)', 'Le debemos a mamá', 'Notas']]);
-  estiloEncabezado_(pp.getRange('A1:G1'));
+  pp.getRange('A1:I1').setValues([['Fecha', 'Fecha del pedido', 'Arepas (papá)', 'Le debemos a papá', 'Chorizos (mamá)',
+    'Le debemos a mamá (chorizos)', 'Bowls (mamá)', 'Le debemos a mamá (bowls)', 'Notas']]);
+  estiloEncabezado_(pp.getRange('A1:I1'));
   pp.setFrozenRows(1);
   pp.getRange('A2:B').setNumberFormat('ddd dd/mm/yyyy');
-  pp.getRange('D2:D').setNumberFormat(MON); pp.getRange('F2:F').setNumberFormat(MON);
-  pp.getRange('A1').setNote('Una fila por pedido a Papás. Se llena sola cuando Leo toca "Enviar a Papás" en su módulo; también puedes escribir filas a mano.');
-  pp.getRange('D1').setNote('Arepas × costo por arepa del día (Parámetros B8). Para un saldo anterior escribe el valor en pesos y en Notas "Saldo anterior".');
-  pp.getRange('F1').setNote('Chorizos × costo por chorizo del día (Parámetros B5). Para un saldo anterior escribe el valor en pesos y en Notas "Saldo anterior".');
-  pp.setColumnWidths(1, 2, 140); pp.setColumnWidths(3, 4, 130); pp.setColumnWidth(7, 260);
+  ['D2:D', 'F2:F', 'H2:H'].forEach(r => pp.getRange(r).setNumberFormat(MON));
+  pp.getRange('A1').setNote('Todo lo que se le debe a papá y a mamá. Los pedidos los anota solo el botón "Enviar a Papás" (módulo de Leo); los bowls que compra mamá los anota Sandra en su módulo (pestaña Plata). También se puede escribir a mano.');
+  pp.getRange('D1').setNote('Arepas × costo por arepa del día (Parámetros B8).');
+  pp.getRange('F1').setNote('Chorizos × costo por chorizo del día (Parámetros B5).');
+  pp.getRange('H1').setNote('Lo que costaron los bowls que compró mamá.');
+  pp.setColumnWidths(1, 2, 130); pp.setColumnWidths(3, 6, 125); pp.setColumnWidth(9, 240);
 
   // --- Pagos a Papás: cada vez que se les paga (total o abono) ---
   let pg = ss.getSheetByName('Pagos a Papás');
@@ -506,18 +566,24 @@ function actualizarContabilidad() {
   pg.setColumnWidth(1, 150); pg.setColumnWidth(2, 110); pg.setColumnWidth(3, 130); pg.setColumnWidth(4, 260);
 
   // --- Saldo con cada uno (en Papás, a la derecha) ---
-  pp.getRange('I1:L1').setValues([['Saldo', 'Papá', 'Mamá', 'Total']]);
-  pp.getRange('I2:I4').setValues([['Lo que se les ha pedido'], ['Lo que se les ha pagado'], ['Les debemos hoy']]);
-  pp.getRange('J2').setFormula(fx_('=SUM(D2:D)'));
-  pp.getRange('K2').setFormula(fx_('=SUM(F2:F)'));
-  pp.getRange('J3').setFormula(fx_(`=SUMIFS('Pagos a Papás'!C2:C,'Pagos a Papás'!B2:B,"Papá")`));
-  pp.getRange('K3').setFormula(fx_(`=SUMIFS('Pagos a Papás'!C2:C,'Pagos a Papás'!B2:B,"Mamá")`));
-  pp.getRange('J4').setFormula('=J2-J3'); pp.getRange('K4').setFormula('=K2-K3');
-  ['2', '3', '4'].forEach(r => pp.getRange('L' + r).setFormula(`=J${r}+K${r}`));
-  pp.getRange('J2:L4').setNumberFormat(MON);
-  estiloEncabezado_(pp.getRange('I1:L1'));
-  pp.getRange('I4:L4').setFontWeight('bold').setBackground('#FFF3C4');
-  pp.setColumnWidth(9, 190); pp.setColumnWidths(10, 3, 110);
+  pp.getRange('K1:N1').setValues([['Saldo', 'Papá', 'Mamá', 'Total']]);
+  pp.getRange('K2:K4').setValues([['Lo que se les ha pedido'], ['Lo que se les ha pagado'], ['Les debemos hoy']]);
+  pp.getRange('L2').setFormula(fx_('=SUM(D2:D)'));
+  pp.getRange('M2').setFormula(fx_('=SUM(F2:F)+SUM(H2:H)'));
+  pp.getRange('L3').setFormula(fx_(`=SUMIFS('Pagos a Papás'!C2:C,'Pagos a Papás'!B2:B,"Papá")`));
+  pp.getRange('M3').setFormula(fx_(`=SUMIFS('Pagos a Papás'!C2:C,'Pagos a Papás'!B2:B,"Mamá")`));
+  pp.getRange('L4').setFormula('=L2-L3'); pp.getRange('M4').setFormula('=M2-M3');
+  ['2', '3', '4'].forEach(r => pp.getRange('N' + r).setFormula(`=L${r}+M${r}`));
+  pp.getRange('L2:N4').setNumberFormat(MON);
+  estiloEncabezado_(pp.getRange('K1:N1'));
+  pp.getRange('K4:N4').setFontWeight('bold').setBackground('#FFF3C4');
+  pp.setColumnWidth(10, 30); pp.setColumnWidth(11, 190); pp.setColumnWidths(12, 3, 110);
+
+  // --- Gastos: plata de las ganancias que se usa en la casa ---
+  const g = ss.getSheetByName(HOJAS.gastos);
+  g.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Empleada', 'Mercado', 'Servicios', 'Transporte', 'Otro'], true).build());
+  g.getRange('A1').setNote('Plata de las ganancias que se usa para la casa (empleada, mercado, servicios...). Sandra lo anota desde su módulo, pestaña Plata.');
 
   ped.getRange('V1').setNote('Lo que el cliente te paga por el domicilio (ej. cuando es "Otro lugar"). En zonas gratis: 0.');
   ped.getRange('W1').setNote('Lo que TÚ pagas por llevar el pedido (InDrive, DiDi, etc.).');
@@ -588,13 +654,13 @@ function actualizarContabilidad() {
     ['Total ingresos', '=B5+B6'],                                                             // 7
     ['', ''],                                                                                 // 8
     ['COSTOS Y GASTOS (lo que sale de tu bolsillo)', ''],                                     // 9
-    ['Compra de arepas (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")+SUMIFS('Papás'!D2:D,'Papás'!G2:G,"<>Saldo anterior*")`], // 10
-    ['Compra de bowls (paquetes)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Paquete de bowls")'],  // 11
-    ['Compra de chorizos (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")+SUMIFS('Papás'!F2:F,'Papás'!G2:G,"<>Saldo anterior*")`], // 12
+    ['Compra de arepas (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Arepas")+SUMIFS('Papás'!D2:D,'Papás'!I2:I,"<>Saldo anterior*")`], // 10
+    ['Compra de bowls (mamá + Compras)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Paquete de bowls")+SUM('Papás'!H2:H)`], // 11
+    ['Compra de chorizos (Compras + Papás)', `=SUMIFS(Compras!E2:E,Compras!B2:B,"Chorizos")+SUMIFS('Papás'!F2:F,'Papás'!I2:I,"<>Saldo anterior*")`], // 12
     ['Otros insumos', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Otro insumo")'],                    // 13
     ['Domicilios de insumos (lo que te traen)', '=SUMIFS(Compras!E2:E,Compras!B2:B,"Domicilio de insumos")'], // 14
     ['Domicilios a clientes (lo que pagas)', `=SUMIFS(Pedidos!W2:W,Pedidos!R2:R,${NC})`],     // 15
-    ['Otros gastos + ganancia de vendedoras', '=SUM(Gastos!D2:D)+SUMIFS(Pedidos!AA2:AA,Pedidos!R2:R,"<>Cancelado")'], // 16
+    ['Ganancia de las vendedoras', '=SUMIFS(Pedidos!AA2:AA,Pedidos!R2:R,"<>Cancelado")'],    // 16
     ['Total costos y gastos', '=SUM(B10:B16)'],                                               // 17
     ['', ''],                                                                                 // 18
     ['GANANCIA NETA (ingresos − costos)', '=B7-B17'],                                         // 19
@@ -612,7 +678,7 @@ function actualizarContabilidad() {
     ['Arepas compradas', `=SUMIFS(Compras!C2:C,Compras!B2:B,"Arepas")+SUM('Papás'!C2:C)`],     // 31
     ['Arepas vendidas', `=SUMIFS(Pedidos!I2:I,Pedidos!R2:R,${NC})*'Parámetros'!B6`],          // 32
     ['Arepas disponibles', '=B31-B32'],                                                       // 33
-    ['Bowls (empaques) comprados', '=SUMIFS(Compras!C2:C,Compras!B2:B,"Paquete de bowls")'],  // 34
+    ['Bowls (empaques) comprados', `=SUMIFS(Compras!C2:C,Compras!B2:B,"Paquete de bowls")+SUM('Papás'!G2:G)`], // 34
     ['Bowls usados', `=SUMIFS(Pedidos!I2:I,Pedidos!R2:R,${NC})`],                             // 35
     ['Bowls disponibles', '=B34-B35'],                                                        // 36
     ['', ''],                                                                                 // 37
@@ -633,23 +699,26 @@ function actualizarContabilidad() {
     ['Pedidos con pago que no cuadra', `=COUNTIF(Pedidos!AG2:AG,"Falta*")`],                   // 52
     ['', ''],                                                                                 // 53
     ['PAPÁS (proveedores)', ''],                                                              // 54
-    ['Le debemos a papá (arepas)', "='Papás'!J4"],                                            // 55
-    ['Le debemos a mamá (chorizos)', "='Papás'!K4"],                                          // 56
+    ['Le debemos a papá (arepas)', "='Papás'!L4"],                                            // 55
+    ['Le debemos a mamá (chorizos y bowls)', "='Papás'!M4"],                                  // 56
     ['Total por pagar a Papás', '=B55+B56'],                                                  // 57
     ['', ''],                                                                                 // 58
     ['GANANCIA ACUMULADA', ''],                                                               // 59
     ['Antes del sistema (ventas anteriores)', "='Parámetros'!B10"],                           // 60
     ['Con el sistema (ganancia neta de arriba)', '=B19'],                                     // 61
-    ['Ganancia total del negocio', '=B60+B61']                                                // 62
+    ['Ganancia total del negocio', '=B60+B61'],                                               // 62
+    ['Gastos de la casa (pestaña Gastos)', '=SUM(Gastos!D2:D)'],                              // 63
+    ['Ganancia que queda', '=B62-B63']                                                        // 64
   ];
   t.getRange(3, 1, filas.length, 2).setValues(filas.map(f => [f[0], '']));
   filas.forEach((f, i) => { if (f[1]) t.getRange(3 + i, 2).setFormula(fx_(f[1])); });
-  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43', 'B47:B51', 'B55:B57', 'B60:B62'].forEach(r => t.getRange(r).setNumberFormat(MON));
+  ['B5:B7', 'B10:B17', 'B19', 'B21', 'B24:B28', 'B43', 'B47:B51', 'B55:B57', 'B60:B64'].forEach(r => t.getRange(r).setNumberFormat(MON));
   t.getRange('B20').setNumberFormat('0.0%');
   t.getRange('B38').setNumberFormat('dddd dd "de" mmmm');
   [3, 9, 23, 30, 38, 46, 54, 59].forEach(r => t.getRange(r, 1, 1, 2).setBackground(NAVYc).setFontColor(YELc).setFontWeight('bold'));
   [7, 17, 51, 57].forEach(r => t.getRange(r, 1, 1, 2).setFontWeight('bold'));
-  t.getRange('A62:B62').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
+  t.getRange('A62:B62').setFontWeight('bold');
+  t.getRange('A64:B64').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.getRange('A19:B19').setFontWeight('bold').setFontSize(13).setBackground('#FFF3C4');
   t.setColumnWidth(1, 300); t.setColumnWidth(2, 200);
   const guia = [['Cómo usar:'],
@@ -659,10 +728,10 @@ function actualizarContabilidad() {
     ['4. El costo por bowl se calcula solo (arepas × $1.000 + empaque del último paquete).'],
     ['5. Llena en Parámetros el costo por chorizo (celda amarilla).'],
     ['6. Cambia el estado a Confirmado / Entregado y marca Pagado. Cancelado no suma.'],
-    ['7. Publicidad, ollas, gas y otros: pestaña Gastos.'],
+    ['7. Gastos de la casa (empleada, mercado...): los anota Sandra en su módulo, pestaña Plata. No son costos del negocio: se restan al final.'],
     ['8. Fusagasugá y La Calera: la venta se asigna a la vendedora (pestañas Vendedoras y Por vendedora).'],
     ['9. Cómo pagó cada cliente: en Pedidos, columnas AB a AE (Nequi, Daviplata, billetes, monedas). La columna AG dice si cuadra.'],
-    ['10. Cuando le pagues a papá o a mamá (todo o un abono), anótalo en la pestaña Pagos a Papás.']];
+    ['10. Pagos a papá o mamá, bowls de mamá y domicilios para traer el pedido: Sandra los anota en su módulo, pestaña Plata.']];
   t.getRange(3, 4, guia.length, 1).setValues(guia);
   t.getRange('D3').setFontWeight('bold').setFontColor(NAVYc);
   t.setColumnWidth(4, 560);
@@ -683,15 +752,15 @@ function cargarSaldosIniciales() {
   if (!(Number(p.getRange('B10').getValue()) > 0)) p.getRange('B10').setValue(121400);
   const pp = ss.getSheetByName('Papás');
   const n = Math.max(ultimaFilaReal_(pp) - 1, 0);
-  const notas = n ? pp.getRange(2, 7, n, 1).getValues().map(r => String(r[0])) : [];
+  const notas = n ? pp.getRange(2, 9, n, 1).getValues().map(r => String(r[0])) : [];
   if (notas.some(t => /^Saldo anterior/.test(t))) { Logger.log('Los saldos ya estaban.'); return; }
   const f = Utilities.parseDate('2026-12-17', ZONA, 'yyyy-MM-dd');
   const filas = [
-    [f, f, '', 282000, '', 59180, 'Saldo anterior (antes del sistema)'],
-    [f, f, '', '', '', 46000, 'Saldo anterior (antes del sistema)']
+    [f, f, '', 282000, '', 59180, '', '', 'Saldo anterior (antes del sistema)'],
+    [f, f, '', '', '', 46000, '', '', 'Saldo anterior (antes del sistema)']
   ];
   const fila = ultimaFilaReal_(pp) + 1;
-  pp.getRange(fila, 1, filas.length, 7).setValues(filas);
+  pp.getRange(fila, 1, filas.length, 9).setValues(filas);
   pp.getRange(fila, 4, filas.length, 1).setNumberFormat('$#,##0');
   pp.getRange(fila, 6, filas.length, 1).setNumberFormat('$#,##0');
   Logger.log('Saldos cargados.');
@@ -716,7 +785,7 @@ function moverComprasAPapas() {
   });
   Object.keys(porFecha).sort().forEach(k => {
     const x = porFecha[k], fila = ultimaFilaReal_(pp) + 1;
-    pp.getRange(fila, 1, 1, 7).setValues([[x.fecha, x.fecha, x.arepas || '', x.debeP || '', x.chorizos || '', x.debeM || '', 'Pasado desde Compras']]);
+    pp.getRange(fila, 1, 1, 9).setValues([[x.fecha, x.fecha, x.arepas || '', x.debeP || '', x.chorizos || '', x.debeM || '', '', '', 'Pasado desde Compras']]);
   });
   borrar.reverse().forEach(f => c.deleteRow(f));
   Logger.log('Movidas ' + borrar.length + ' compras a Papás.');
