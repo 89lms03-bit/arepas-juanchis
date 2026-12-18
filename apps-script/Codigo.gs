@@ -338,9 +338,9 @@ function actualizarContabilidad() {
   const p = ss.getSheetByName(HOJAS.params);
   p.getRange('A8:C9').setValues([
     ['Costo por arepa', 1000, 'Lo que te cuesta cada arepa. Cámbialo si sube.'],
-    ['Costo empaque por bowl', '', 'Automático: valor unitario del último "Paquete de bowls" en Compras']
+    ['Costo empaque por bowl', '', 'Automático: último "Paquete de bowls" en Compras. Mientras no anoten uno, usa $1.000']
   ]);
-  p.getRange('B9').setFormula(fx_('=IFERROR(INDEX(FILTER(Compras!F2:F,Compras!B2:B="Paquete de bowls"),COUNTIF(Compras!B2:B,"Paquete de bowls")),0)'));
+  p.getRange('B9').setFormula(fx_('=IFERROR(INDEX(FILTER(Compras!F2:F,Compras!B2:B="Paquete de bowls"),COUNTIF(Compras!B2:B,"Paquete de bowls")),1000)'));
   p.getRange('A4').setValue('Costo por bowl');
   p.getRange('B4').setFormula(fx_('=B6*B8+B9')).setBackground(null);
   p.getRange('C4').setValue('Automático: arepas por bowl × costo por arepa + empaque');
