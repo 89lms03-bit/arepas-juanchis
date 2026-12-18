@@ -105,6 +105,13 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
       <li>Ábrela desde el ícono nuevo y escribe el PIN una vez más.</li>
     </ol>
   </div>
+  <div id="instAndroid" hidden>
+    <ol>
+      <li><b>Chrome:</b> toca el menú <b>⋮</b> (arriba a la derecha) y luego <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>
+      <li><b>Internet de Samsung:</b> toca el menú <b>≡</b> (abajo) → <b>Agregar página a</b> → <b>Pantalla de inicio</b>.</li>
+      <li>Ábrela desde el ícono nuevo.</li>
+    </ol>
+  </div>
   <div class="fila">
     <button class="btn primary" id="instBtn" type="button" hidden style="flex:1">Instalar</button>
     <button class="btn" id="instNo" type="button" style="flex:1">Ya la instalé / Ahora no</button>
@@ -482,6 +489,7 @@ async function init(){
   });
 }
 init();
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 // ---------- instalar como app (iPhone: Safari → Compartir → Agregar a inicio) ----------
 (function(){
@@ -496,7 +504,11 @@ init();
   let evento = null;
   window.addEventListener("beforeinstallprompt", (ev) => {
     ev.preventDefault(); evento = ev; caja.hidden = false; document.getElementById("instBtn").hidden = false;
+    document.getElementById("instAndroid").hidden = true;
   });
+  // Si el navegador no ofrece el botón (Internet de Samsung, Chrome sin permiso aún), mostrar los pasos a mano
+  setTimeout(() => { if (!evento && /android/i.test(navigator.userAgent)) { caja.hidden = false; document.getElementById("instAndroid").hidden = false; } }, 2500);
+  window.addEventListener("appinstalled", () => { caja.hidden = true; });
   document.getElementById("instBtn").addEventListener("click", async () => { if (!evento) return; evento.prompt(); await evento.userChoice; caja.hidden = true; });
 })();
 </script>
