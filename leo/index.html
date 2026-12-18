@@ -114,7 +114,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 
   <div class="card">
     <h2>1. Revisa los pedidos</h2>
-    <label for="viernes" style="margin-top:0">Viernes de entrega</label>
+    <label for="viernes" style="margin-top:0">Fecha de entrega</label>
     <select id="viernes"></select>
     <div style="height:12px"></div>
     <div class="stats">
@@ -161,15 +161,28 @@ function iso(d){ const p=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+
 function fmt(n){ return "$" + Math.round(n).toLocaleString("es-CO"); }
 function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
-// Viernes de esta semana hasta que termina el viernes; también el anterior y el siguiente
+// ---------- fechas de entrega: viernes, más días especiales, menos viernes de vacaciones ----------
+const FECHAS_ESPECIALES = { "2026-12-23": "Navidad" };
+const VIERNES_CERRADOS = ["2026-12-25", "2027-01-01", "2027-01-08"];
+const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+function fechasEntrega(desde, hasta){   // días relativos a hoy (Bogotá)
+  const b = ahoraBogota(), out = [];
+  for (let dd = desde; dd <= hasta; dd++) {
+    const f = new Date(b); f.setDate(b.getDate() + dd); const k = iso(f);
+    if ((f.getDay() === 5 && VIERNES_CERRADOS.indexOf(k) < 0) || FECHAS_ESPECIALES[k]) out.push({ dd, k, f });
+  }
+  return out;
+}
+function etiquetaFecha(x){
+  return DIAS_SEM[x.f.getDay()] + " " + x.f.getDate() + " " + MESES_C[x.f.getMonth()] +
+    (FECHAS_ESPECIALES[x.k] ? " (" + FECHAS_ESPECIALES[x.k] + ")" : "") + (x.dd === 0 ? " · hoy" : x.dd === 1 ? " · mañana" : "");
+}
+const MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 function llenarViernes(){
-  const b = ahoraBogota(), base = (5 - b.getDay() + 7) % 7, sel = $("viernes");
-  [base - 7, base, base + 7].forEach((dd, i) => {
-    const f = new Date(b); f.setDate(b.getDate() + dd);
-    const o = document.createElement("option"); o.value = iso(f);
-    o.textContent = "Viernes " + f.getDate() + " de " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : i === 1 ? " (esta semana)" : i === 0 ? " (pasado)" : " (siguiente)");
-    if (i === 1) o.selected = true; sel.appendChild(o);
-  });
+  const sel = $("viernes"), pasadas = fechasEntrega(-14, -1), prox = fechasEntrega(0, 45).slice(0, 3);
+  // por defecto: la próxima entrega después de hoy (lo que se le pide a Papás)
+  const ops = pasadas.slice(-1).concat(prox), def = prox.find(x => x.dd > 0) || prox[0];
+  ops.forEach(x => { const o = document.createElement("option"); o.value = x.k; o.textContent = etiquetaFecha(x) + (x.dd < 0 ? " (pasada)" : ""); if (x === def) o.selected = true; sel.appendChild(o); });
 }
 
 // "para mañana viernes 18 de diciembre" si la entrega es mañana; si no, "para el viernes 18 de diciembre"
@@ -182,18 +195,20 @@ function cuando(isoFecha){
 
 function armarMensaje(){
   if (!datos) return "";
-  return "Mamita cómo estás, " + cuando(datos.viernes) + " necesitamos " + datos.arepas + " arepas y " + datos.chorizos +
-    " chorizos... gracias gordita.. te amo";
+  const partes = [];
+  if (datos.arepas) partes.push(datos.arepas + " arepas");
+  if (datos.chorizos) partes.push(datos.chorizos + " chorizos");
+  return "Mamita cómo estás, " + cuando(datos.viernes) + " necesitamos " + partes.join(" y ") + "... gracias gordita.. te amo";
 }
 
 function pintar(){
   const j = datos, pedidos = j.pedidos;
-  $("sArepas").textContent = j.arepas; $("sChorizos").textContent = j.chorizos; $("sPedidos").textContent = pedidos.length;
-  const sinPagar = pedidos.filter(p => !p.pagado).length;
+  $("sArepas").textContent = j.arepas; $("sChorizos").textContent = j.chorizos; $("sPedidos").textContent = pedidos.filter(p => p.estado !== "Cancelado").length;
+  const sinPagar = pedidos.filter(p => !p.pagado && p.estado !== "Cancelado").length;
   $("sResumen").textContent = j.bowls + " bowl(s) · ventas " + fmt(j.total) + (pedidos.length ? " · " + sinPagar + " sin pagar" : "");
-  $("lista").innerHTML = pedidos.length ? "" : '<p class="hint">No hay pedidos para ese viernes.</p>';
+  $("lista").innerHTML = pedidos.length ? "" : '<p class="hint">No hay pedidos para esa fecha.</p>';
   pedidos.forEach(p => {
-    const d = document.createElement("div"); d.className = "p";
+    const d = document.createElement("div"); d.className = "p" + (p.estado === "Cancelado" ? " cancel" : "");
     const zona = String(p.entrega).replace("Domicilio gratis - ","").replace(/ - domicilio.*$/,"").replace(/ - con nuestra distribuidora$/,"");
     d.innerHTML = '<div class="linea"><b>' + esc(p.nombre) + '</b><span>' + esc(p.bowls) + ' bowl' + (p.bowls == 1 ? '' : 's') +
       (Number(p.chorizos) ? ' · ' + esc(p.chorizos) + ' chor.' : '') + '</span></div>' +
@@ -209,7 +224,7 @@ function pintar(){
 function estadoBoton(){
   const listo = !!datos && datos.arepas + datos.chorizos > 0;
   $("enviar").disabled = !(listo && $("validado").checked && $("mensaje").value.trim());
-  $("paraQuien").textContent = !listo ? "No hay arepas ni chorizos para pedir ese viernes."
+  $("paraQuien").textContent = !listo ? "No hay arepas ni chorizos para pedir esa fecha."
     : !$("validado").checked ? "Marca la casilla cuando hayas revisado los pedidos."
     : WHATSAPP_MAMA ? "Se abre el chat de mamá con el mensaje listo; toca Enviar en WhatsApp."
     : "WhatsApp te pide escoger el contacto: elige a mamá y toca Enviar.";

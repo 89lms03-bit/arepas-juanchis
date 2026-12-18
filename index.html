@@ -78,6 +78,14 @@ textarea{min-height:70px;resize:vertical}
 .instalar button{border:0;border-radius:12px;min-height:44px;padding:0 14px;font:700 15px 'DM Sans',sans-serif;cursor:pointer}
 .instalar .si{background:var(--corn);color:var(--brown)}
 .instalar .no{background:transparent;color:#fff;font-size:22px;padding:0 8px}
+.pausa{background:#fff;border:2px solid var(--navy,#09366B);border-radius:20px;padding:18px;margin:14px 0}
+.pausa h2{font-family:'Alfa Slab One',serif;font-weight:400;font-size:26px;line-height:1.1;margin:0 0 8px;color:#09366B}
+.pausa p{margin:8px 0;font-size:16px;line-height:1.4}
+.pausa .fechas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center}
+.pausa .fechas div{background:#FBF8EC;border-radius:14px;padding:8px 4px;font-size:13px;font-weight:700;color:#3B4A63}
+.pausa .fechas b{display:block;font-family:'Alfa Slab One',serif;font-weight:400;font-size:28px;color:#09366B}
+.pausa .fechas .yo{background:#FFC753}
+.pausa a.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#1F7A4D;color:#fff;font-weight:700;text-decoration:none;margin-top:10px}
 </style>
 </head>
 <body>
@@ -100,6 +108,18 @@ textarea{min-height:70px;resize:vertical}
     <button type="button" class="repetir" id="repetir">Repetir mi último pedido</button>
     <button type="button" class="olvidar" id="olvidar">No soy yo · borrar mis datos de este celular</button>
   </div>
+
+  <section class="pausa" id="pausa" hidden aria-labelledby="h-pausa">
+    <h2 id="h-pausa">Volvemos en enero, ya desde tu celular</h2>
+    <p>Este año ya no recibimos pedidos por la página. Desde el <b>lunes 11 de enero</b> vuelves a pedir aquí para el <b>viernes 15</b>.</p>
+    <div class="fechas">
+      <div><b>18</b>vie · dic</div>
+      <div><b>23</b>mié · dic<br>Navidad</div>
+      <div class="yo"><b>15</b>vie · ene<br>volvemos</div>
+    </div>
+    <p>¿Quieres arepas para el <b>miércoles 23 de diciembre</b>? Pídelas por WhatsApp.</p>
+    <a class="btn" id="pausa-wa" href="#" target="_blank" rel="noopener">Pedir el 23 por WhatsApp</a>
+  </section>
 
   <div id="status" class="status" role="status"></div>
 
@@ -185,7 +205,9 @@ const CONFIG = {
   },
   sheetsUrl: "https://script.google.com/macros/s/AKfycbw1DbVIKHfSuyCjNtUqcJNNDNO2zo9pH4ANLFmqkfueXnaX00ZOLQSq8grjSPECSbg/exec",              // URL de la aplicación web de Apps Script (termina en /exec)
   correo: "",                 // ej: "pedidos@gmail.com" — si lo dejas vacío, no aparece el botón de correo
-  precios: { bowl: 11000, chorizo: 3500 }
+  precios: { bowl: 11000, chorizo: 3500 },
+  // Pausa de vacaciones: hasta esta fecha (hora Bogotá) la página no recibe pedidos. "" = sin pausa
+  pausaHasta: "2027-01-11"
 };
 // ===============================================================
 const q = { bowl: 1, chorizo: 0 };
@@ -365,6 +387,17 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 
 cargarCliente();
 render();
+
+// ---------- pausa de vacaciones ----------
+(function(){
+  if (!CONFIG.pausaHasta) return;
+  const b = ahoraBogota(), p = (n) => String(n).padStart(2,"0");
+  const hoy = b.getFullYear() + "-" + p(b.getMonth()+1) + "-" + p(b.getDate());
+  if (hoy >= CONFIG.pausaHasta) return;
+  document.querySelectorAll("main > section.card, .bar, #hola, #ok, .sub").forEach(el => { el.hidden = true; el.style.display = "none"; });
+  $("pausa").hidden = false;
+  $("pausa-wa").href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent("Hola, quiero pedir arepas para el miércoles 23 de diciembre");
+})();
 </script>
 </body>
 </html>

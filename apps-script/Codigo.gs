@@ -17,6 +17,10 @@ const HOJAS = {
   tablero: 'Tablero'
 };
 const ZONA = 'America/Bogota';
+// Días especiales de entrega (además de los viernes) y viernes sin entrega (vacaciones)
+const FECHAS_ESPECIALES = ['2026-12-23'];
+const VIERNES_CERRADOS = ['2026-12-25', '2027-01-01', '2027-01-08'];
+const ESTADOS = ['Nuevo', 'Confirmado', 'Entregado', 'Cancelado'];
 // ID de la hoja (está en su URL). Así el código funciona dentro o fuera de la hoja.
 const SHEET_ID = '1-16Btkejj37FsEV776MnGsxRQM1XhAzCwhTBtSvG7CI';
 function libro_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive(); }
@@ -159,6 +163,22 @@ function doPost(e) {
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (d.web) return salida_({ ok: false }); // campo trampa anti-spam
+    // Cambiar el estado de un pedido (cancelar, entregar, reactivar) desde el módulo de Sandra
+    if (d.accion === 'estado') {
+      if (!pinValido_(d.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
+      const nuevo = String(d.estado || '');
+      if (ESTADOS.indexOf(nuevo) < 0) return salida_({ ok: false, error: 'Estado no válido' });
+      const hojaP = libro_().getSheetByName(HOJAS.pedidos);
+      const n = hojaP.getLastRow() - 1;
+      const ids = n > 0 ? hojaP.getRange(2, 1, n, 1).getValues() : [];
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(d.id)) {
+          hojaP.getRange(i + 2, 18).setValue(nuevo);
+          return salida_({ ok: true, id: d.id, estado: nuevo });
+        }
+      }
+      return salida_({ ok: false, error: 'No encontré ese pedido' });
+    }
     // Modo Sandra: pedidos que toma ella directamente (requiere PIN guardado en Propiedades del script)
     const manual = d.modo === 'sandra';
     if (manual && !pinValido_(d.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
@@ -239,8 +259,8 @@ function doGet(e) {
   if (ult >= 2) {
     ped.getRange(2, 1, ult - 1, 25).getValues().forEach(r => {
       const v = r[2] instanceof Date ? Utilities.formatDate(r[2], ZONA, 'yyyy-MM-dd') : '';
-      if (v !== objetivo || r[17] === 'Cancelado') return;
-      bowls += Number(r[8]) || 0; chorizos += Number(r[9]) || 0; total += Number(r[12]) || 0;
+      if (v !== objetivo) return;
+      if (r[17] !== 'Cancelado') { bowls += Number(r[8]) || 0; chorizos += Number(r[9]) || 0; total += Number(r[12]) || 0; }
       lista.push({ id: r[0], nombre: r[3], bowls: r[8], chorizos: r[9], entrega: r[5], direccion: r[6],
         estado: r[17], pagado: r[18] === true, origen: r[23] || 'Página', vendedora: r[24] || '' });
     });
@@ -258,7 +278,11 @@ function viernesDeEntrega_(ahora) {
   if (dias === 0) dias = 7;
   const hoy = Utilities.formatDate(ahora, ZONA, 'yyyy-MM-dd').split('-').map(Number);
   // Fecha pura (medianoche en Bogotá) para que cuadre con HOY() en la hoja
-  const destino = Utilities.formatDate(new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + dias, 12)), 'UTC', 'yyyy-MM-dd');
+  let destino = Utilities.formatDate(new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + dias, 12)), 'UTC', 'yyyy-MM-dd');
+  while (VIERNES_CERRADOS.indexOf(destino) >= 0) {   // vacaciones: pasa al siguiente viernes con entrega
+    dias += 7;
+    destino = Utilities.formatDate(new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + dias, 12)), 'UTC', 'yyyy-MM-dd');
+  }
   return { fecha: Utilities.parseDate(destino, ZONA, 'yyyy-MM-dd'), fueraDeHorario: !abierto };
 }
 function pinValido_(pin) {
@@ -269,7 +293,8 @@ function viernesElegido_(txt) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(txt || ''))) return null;
   const f = Utilities.parseDate(txt, ZONA, 'yyyy-MM-dd');
   const dias = (f.getTime() - Date.now()) / 86400000;
-  if (Utilities.formatDate(f, ZONA, 'u') !== '5' || dias < -1 || dias > 35) return null;
+  const esViernes = Utilities.formatDate(f, ZONA, 'u') === '5' && VIERNES_CERRADOS.indexOf(txt) < 0;
+  if (!(esViernes || FECHAS_ESPECIALES.indexOf(txt) >= 0) || dias < -2 || dias > 35) return null;
   return f;
 }
 function sinTildes_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }

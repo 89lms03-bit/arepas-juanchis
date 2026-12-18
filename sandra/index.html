@@ -70,6 +70,9 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .inst ol{margin:6px 0 10px;padding-left:22px;font-size:15px}.inst li{margin:4px 0}
 .inst .ico{display:inline-flex;vertical-align:-4px;width:20px;height:20px}
 .inst .fila{display:flex;gap:8px}
+.acc{display:flex;gap:8px;margin-top:8px}
+.acc .btn{min-height:40px;font-size:14px;padding:0 12px}
+.acc .btn.rojo{border-color:var(--red);color:var(--red)}
 [hidden]{display:none!important}
 #pinBox{max-width:380px;margin:40px auto;text-align:center}
 </style>
@@ -109,7 +112,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 </div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
-    <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos del viernes</button>
+    <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos y cancelaciones</button>
   </div>
 
   <div class="msg" id="msg" role="status"></div>
@@ -165,7 +168,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
           <select id="pago"><option>Efectivo</option><option>Nequi</option><option>Daviplata</option><option>Transferencia bancaria</option></select></div>
         <div><label for="cel">Celular</label><input id="cel" type="tel" inputmode="numeric" autocomplete="off" placeholder="Opcional"></div>
       </div>
-      <label for="viernes">Para el viernes</label>
+      <label for="viernes">Fecha de entrega</label>
       <select id="viernes"></select>
       <label class="check"><input type="checkbox" id="pagado"> Ya pagó</label>
       <label for="notas">Notas</label>
@@ -213,22 +216,27 @@ function ahoraBogota(){ const n = new Date(); return new Date(n.getTime() + n.ge
 function nuevoId(){ const b = ahoraBogota(), p = (n) => String(n).padStart(2,"0"); return "S" + p(b.getMonth()+1) + p(b.getDate()) + "-" + Math.random().toString(36).slice(2,6).toUpperCase(); }
 const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 function iso(d){ const p=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+// ---------- fechas de entrega: viernes, más días especiales, menos viernes de vacaciones ----------
+const FECHAS_ESPECIALES = { "2026-12-23": "Navidad" };
+const VIERNES_CERRADOS = ["2026-12-25", "2027-01-01", "2027-01-08"];
+const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+function fechasEntrega(desde, hasta){   // días relativos a hoy (Bogotá)
+  const b = ahoraBogota(), out = [];
+  for (let dd = desde; dd <= hasta; dd++) {
+    const f = new Date(b); f.setDate(b.getDate() + dd); const k = iso(f);
+    if ((f.getDay() === 5 && VIERNES_CERRADOS.indexOf(k) < 0) || FECHAS_ESPECIALES[k]) out.push({ dd, k, f });
+  }
+  return out;
+}
+function etiquetaFecha(x){
+  return DIAS_SEM[x.f.getDay()] + " " + x.f.getDate() + " " + MESES[x.f.getMonth()] +
+    (FECHAS_ESPECIALES[x.k] ? " (" + FECHAS_ESPECIALES[x.k] + ")" : "") + (x.dd === 0 ? " · hoy" : x.dd === 1 ? " · mañana" : "");
+}
 function llenarViernes(){
-  const b = ahoraBogota(), dow = b.getDay(), h = b.getHours();
-  const abierto = (dow >= 1 && dow <= 3) || (dow === 4 && h < 12);
-  // Sandra registra a mano: hasta el jueves propone el viernes de esta semana; viernes en adelante, el siguiente
-  let dias = (5 - dow + 7) % 7; if (dias === 0) dias = 7; void abierto; void h;
+  // Sandra registra a mano: propone la primera entrega después de hoy; también deja escoger hoy si hay entrega
   const sel = $("viernes"); sel.innerHTML = "";
-  // también permite el viernes de esta semana aunque ya cerró el horario (ella decide)
-  const opciones = new Set();
-  const esteViernes = (5 - dow + 7) % 7;
-  [esteViernes, dias, dias + 7].forEach(dd => opciones.add(dd));
-  [...opciones].sort((a,b)=>a-b).forEach(dd => {
-    const f = new Date(b); f.setDate(b.getDate() + dd);
-    const o = document.createElement("option"); o.value = iso(f);
-    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : dd === dias ? " (próximo)" : "");
-    if (dd === dias) o.selected = true; sel.appendChild(o);
-  });
+  const ops = fechasEntrega(0, 45).slice(0, 4), def = ops.find(x => x.dd > 0) || ops[0];
+  ops.forEach(x => { const o = document.createElement("option"); o.value = x.k; o.textContent = etiquetaFecha(x); if (x === def) o.selected = true; sel.appendChild(o); });
 }
 
 // ---------- intérprete de lo dictado ----------
@@ -387,14 +395,9 @@ async function guardar(){
 // ---------- pedidos del viernes ----------
 function llenarSemViernes(){
   const sel = $("semViernes"); if (sel.options.length) return;
-  const b = ahoraBogota(), dow = b.getDay();
-  const base = (5 - dow + 7) % 7;               // viernes de esta semana (0 = hoy es viernes)
-  [base - 7, base, base + 7].forEach((dd, i) => {
-    const f = new Date(b); f.setDate(b.getDate() + dd);
-    const o = document.createElement("option"); o.value = iso(f);
-    o.textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()] + (dd === 0 ? " (hoy)" : i === 1 ? " (esta semana)" : i === 0 ? " (pasado)" : " (siguiente)");
-    if (i === 1) o.selected = true; sel.appendChild(o);
-  });
+  const pasadas = fechasEntrega(-14, -1), prox = fechasEntrega(0, 45).slice(0, 3);
+  const ops = pasadas.slice(-1).concat(prox), def = prox[0];
+  ops.forEach(x => { const o = document.createElement("option"); o.value = x.k; o.textContent = etiquetaFecha(x) + (x.dd < 0 ? " (pasada)" : ""); if (x === def) o.selected = true; sel.appendChild(o); });
   sel.addEventListener("change", cargarSemana);
 }
 async function cargarSemana(){
@@ -405,7 +408,7 @@ async function cargarSemana(){
     const j = await r.json();
     if (!j.ok) { $("lista").innerHTML = '<p class="hint">' + (j.error || "Error") + "</p>"; return; }
     const f = new Date(j.viernes + "T12:00:00");
-    $("semTitulo").textContent = "Viernes " + f.getDate() + " " + MESES[f.getMonth()];
+    $("semTitulo").textContent = "Pedidos del " + DIAS_SEM[f.getDay()].toLowerCase() + " " + f.getDate() + " " + MESES[f.getMonth()];
     $("sBowls").textContent = j.bowls; $("sArepas").textContent = j.arepas; $("sChorizos").textContent = j.chorizos; $("sTotal").textContent = fmt(j.total);
     $("lista").innerHTML = j.pedidos.length ? "" : '<p class="hint">Aún no hay pedidos para ese viernes.</p>';
     j.pedidos.forEach(p => {
@@ -417,9 +420,31 @@ async function cargarSemana(){
       d.querySelector("b").textContent = p.nombre;
       d.querySelector(".hint").textContent = zonaCorta + (p.direccion ? " · " + p.direccion : "");
       d.querySelectorAll(".tag")[d.querySelectorAll(".tag").length - 1].textContent = p.estado;
+      const cancelado = p.estado === "Cancelado";
+      if (cancelado) d.querySelector("b").style.textDecoration = "line-through";
+      const acc = document.createElement("div"); acc.className = "acc";
+      const boton = (texto, estado, clase) => {
+        const bt = document.createElement("button"); bt.type = "button"; bt.className = "btn " + (clase || ""); bt.textContent = texto;
+        bt.addEventListener("click", () => cambiarEstado(p, estado, bt)); acc.appendChild(bt);
+      };
+      if (cancelado) boton("Reactivar", "Confirmado");
+      else { boton("Cancelar", "Cancelado", "rojo"); if (p.estado !== "Entregado") boton("Entregado", "Entregado"); }
+      d.appendChild(acc);
       $("lista").appendChild(d);
     });
   } catch (e) { $("lista").innerHTML = '<p class="hint">Sin conexión.</p>'; }
+}
+
+async function cambiarEstado(p, estado, bt){
+  if (estado === "Cancelado" && !confirm("¿Cancelar el pedido de " + p.nombre + "? Deja de contar en ventas y en lo que se le pide a Papás.")) return;
+  bt.disabled = true; bt.textContent = "Guardando…";
+  try {
+    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ accion: "estado", pin, id: p.id, estado }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "No se pudo");
+    cargarSemana();
+  } catch (e) { bt.disabled = false; bt.textContent = "Reintentar"; alert("No se pudo cambiar el estado: " + e.message); }
 }
 
 // ---------- arranque ----------
