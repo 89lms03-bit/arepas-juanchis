@@ -306,8 +306,9 @@ function etiquetaFecha(x){
 function llenarViernes(){
   // Sandra registra a mano: propone la primera entrega después de hoy; también deja escoger hoy si hay entrega
   const sel = $("viernes"); sel.innerHTML = "";
-  const ops = fechasEntrega(0, 45).slice(0, 4), def = ops.find(x => x.dd > 0) || ops[0];
-  ops.forEach(x => { const o = document.createElement("option"); o.value = x.k; o.textContent = etiquetaFecha(x); if (x === def) o.selected = true; sel.appendChild(o); });
+  // también la entrega de ayer o anteayer, por si se registra un pedido tarde (el servidor acepta hasta 2 días atrás)
+  const ops = fechasEntrega(-2, -1).concat(fechasEntrega(0, 45).slice(0, 4)), def = ops.find(x => x.dd > 0) || ops[0];
+  ops.forEach(x => { const o = document.createElement("option"); o.value = x.k; o.textContent = etiquetaFecha(x) + (x.dd < 0 ? " (ya pasó)" : ""); if (x === def) o.selected = true; sel.appendChild(o); });
 }
 
 // ---------- intérprete de lo dictado ----------
