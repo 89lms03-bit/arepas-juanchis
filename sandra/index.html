@@ -75,11 +75,36 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .acc{display:flex;gap:8px;margin-top:8px}
 .acc .btn{min-height:40px;font-size:14px;padding:0 12px}
 .acc .btn.rojo{border-color:var(--red);color:var(--red)}
+.ios{background:#FFF0C7;border:2px solid var(--navy);border-radius:18px;padding:14px 16px;margin-bottom:14px;font-size:15px;line-height:1.4}
+.ios b:first-child{display:block;font-size:17px;color:var(--navy);margin-bottom:6px}
+.ios ol{margin:6px 0 12px;padding-left:22px}.ios li{margin:6px 0}.ios p{margin:4px 0 10px}
 [hidden]{display:none!important}
 #pinBox{max-width:380px;margin:40px auto;text-align:center}
 </style>
 </head>
 <body>
+<div class="wrap" style="padding-bottom:0">
+  <div class="instalar" id="instalar" hidden>
+    <img src="../img/icono-192.png" alt="">
+    <div><b id="instalar-tit">Instala Pedidos Sandra</b><span id="instalar-txt">Registra pedidos más rápido desde tu pantalla de inicio.</span></div>
+    <button type="button" class="si" id="instalar-si">Instalar</button>
+    <button type="button" class="no" id="instalar-no" aria-label="Cerrar">×</button>
+  </div>
+  <div class="ios" id="ios" hidden>
+    <b>Instalar en el iPhone</b>
+    <div id="iosOtra" hidden>
+      <p>Estás dentro de otra app. Para instalarla, abre este link en <b>Safari</b>.</p>
+      <button type="button" class="btn" id="iosCopiar" style="width:100%">Copiar link para pegarlo en Safari</button>
+    </div>
+    <ol id="iosPasos">
+      <li>Toca <b>Compartir</b> <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-4px" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg> en la barra de abajo de Safari (si no la ves, toca la parte de abajo de la pantalla).</li>
+      <li>Desliza hacia abajo y toca <b>Agregar a pantalla de inicio</b> (o "Agregar a inicio").</li>
+      <li>Toca <b>Agregar</b> arriba a la derecha.</li>
+      <li>Abre <b>Pedidos Sandra</b> desde el ícono nuevo y escribe el PIN una vez más.</li>
+    </ol>
+    <button type="button" class="btn" id="iosCerrar" style="width:100%">Ya la instalé / Ahora no</button>
+  </div>
+</div>
 
 <div id="pinBox" class="wrap" hidden>
   <h1>Pedidos Sandra</h1>
@@ -97,12 +122,6 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
     <button class="btn" type="button" id="salir" aria-label="Cerrar sesión en este celular">Salir</button>
   </header>
 
-  <div class="instalar" id="instalar" hidden>
-    <img src="../img/icono-192.png" alt="">
-    <div><b>Instala Pedidos Sandra</b><span id="instalar-txt">Registra pedidos más rápido desde tu pantalla de inicio.</span></div>
-    <button type="button" class="si" id="instalar-si">Instalar</button>
-    <button type="button" class="no" id="instalar-no" aria-label="Cerrar">×</button>
-  </div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" id="tNuevo" type="button">Nuevo pedido</button>
     <button role="tab" aria-selected="false" id="tSemana" type="button">Pedidos</button>
@@ -603,10 +622,18 @@ window.addEventListener("beforeinstallprompt", (ev) => {
   ev.preventDefault(); promptInstalar = ev;
   if (puedeMostrarInstalar()) $("instalar").hidden = false;
 });
-if (esIOS && puedeMostrarInstalar()) {
-  $("instalar").hidden = false; $("instalar-si").hidden = true;
-  $("instalar-txt").textContent = "En Safari toca Compartir y luego \"Agregar a inicio\".";
+let iosCerrado = false; try { iosCerrado = !!localStorage.getItem("juanchis_sandra_ios_v2"); } catch(e){}
+if (esIOS && !esApp && !iosCerrado) {
+  $("ios").hidden = false;
+  // Chrome, Firefox, Edge, Google, Instagram, Facebook… en iPhone: mejor abrir en Safari
+  if (/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV|Line\//.test(navigator.userAgent)) { $("iosOtra").hidden = false; $("iosPasos").hidden = true; }
 }
+$("iosCerrar").addEventListener("click", () => { $("ios").hidden = true; try { localStorage.setItem("juanchis_sandra_ios_v2", "1"); } catch(e){} });
+$("iosCopiar").addEventListener("click", async () => {
+  const url = location.origin + location.pathname;
+  try { await navigator.clipboard.writeText(url); $("iosCopiar").textContent = "Copiado: ábrelo en Safari y pégalo arriba"; }
+  catch(e) { prompt("Copia este link y ábrelo en Safari:", url); }
+});
 $("instalar-si").addEventListener("click", async () => {
   if (!promptInstalar) return;
   promptInstalar.prompt(); await promptInstalar.userChoice.catch(() => null);
