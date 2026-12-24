@@ -161,6 +161,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    cierreSiToca_();
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (d.web) return salida_({ ok: false }); // campo trampa anti-spam
     // Registrar lo que se le pide a Papás (botón "Enviar a Papás" del módulo de Leo): una fila por fecha de entrega
@@ -308,6 +309,7 @@ function doPost(e) {
 // GET ?accion=semana&pin=XXXX → pedidos del próximo viernes (para el módulo de Sandra)
 function doGet(e) {
   const q = (e && e.parameter) || {};
+  if (q.accion) { const lk = LockService.getScriptLock(); if (lk.tryLock(20000)) { try { cierreSiToca_(); } finally { lk.releaseLock(); } } }
   if (q.accion === 'plata') {
     if (!pinValido_(q.pin)) return salida_({ ok: false, error: 'PIN incorrecto' });
     return salida_(Object.assign({ ok: true }, plata_(libro_())));
@@ -814,4 +816,74 @@ function borrarPruebas() {
   const ped = libro_().getSheetByName(HOJAS.pedidos);
   const ids = ped.getRange(2, 1, Math.max(ultimaFilaReal_(ped) - 1, 1), 1).getValues();
   for (let i = ids.length - 1; i >= 0; i--) if (/^PRUEBA/.test(String(ids[i][0]))) ped.deleteRow(i + 2);
+}
+
+// ===================== CIERRE DE 2026 =====================
+// El 1 de enero de 2027 se empieza de cero: lo de 2026 queda archivado (pestañas "2026 ...", ocultas)
+// y Pedidos, Papás, Pagos a Papás, Compras y Gastos quedan vacías. Lo que quede sin pagar a papá o a mamá
+// pasa como "Saldo anterior (pendiente de 2026)". Se hace solo con el primer uso de un módulo desde el 1 de enero.
+const INICIO_2027 = '2027-01-01';
+
+function cierreSiToca_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('CIERRE_2026')) return;
+    if (Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd') < INICIO_2027) return;
+    cerrarAno2026_();
+  } catch (err) { Logger.log('Cierre 2026 no se pudo hacer: ' + err); }
+}
+
+function resumenCierre2026_(ss) {
+  const pp = ss.getSheetByName('Papás'), ped = ss.getSheetByName(HOJAS.pedidos);
+  const n = Math.max(ultimaFilaReal_(ped) - 1, 0);
+  const filas = n ? ped.getRange(2, 1, n, 19).getValues() : [];
+  const ini = Utilities.parseDate(INICIO_2027, ZONA, 'yyyy-MM-dd');
+  const de2026 = filas.filter(r => !(r[2] instanceof Date) || r[2] < ini);
+  const sinPagar = de2026.filter(r => r[18] !== true && r[17] !== 'Cancelado');
+  return {
+    papa: Number(pp.getRange('L4').getValue()) || 0,
+    mama: Number(pp.getRange('M4').getValue()) || 0,
+    pedidos2026: de2026.length,
+    pedidos2027: filas.length - de2026.length,
+    sinPagar: sinPagar.map(r => r[3] + ' (' + r[0] + ')')
+  };
+}
+
+// Ejecutar a mano antes del 1 de enero para ver qué haría el cierre. No cambia nada.
+function simularCierre2026() {
+  Logger.log(JSON.stringify(resumenCierre2026_(libro_()), null, 1));
+}
+
+function cerrarAno2026_() {
+  const ss = libro_(), props = PropertiesService.getScriptProperties();
+  const r = resumenCierre2026_(ss);
+  // 1. Archivar una copia en valores de cada pestaña
+  ['Tablero', HOJAS.semanal, HOJAS.pedidos, 'Papás', 'Pagos a Papás', 'Compras', HOJAS.gastos, 'Por vendedora'].forEach(nom => {
+    const sh = ss.getSheetByName(nom); if (!sh || ss.getSheetByName('2026 ' + nom)) return;
+    const cp = sh.copyTo(ss).setName('2026 ' + nom);
+    const rg = cp.getDataRange();
+    rg.clearDataValidations();
+    rg.setValues(rg.getValues());
+    cp.hideSheet();
+  });
+  SpreadsheetApp.flush();
+  // 2. Pedidos: quedan solo los de entrega en 2027 o después
+  const ped = ss.getSheetByName(HOJAS.pedidos), ini = Utilities.parseDate(INICIO_2027, ZONA, 'yyyy-MM-dd');
+  const n = Math.max(ultimaFilaReal_(ped) - 1, 0);
+  if (n) {
+    const ent = ped.getRange(2, 3, n, 1).getValues();
+    for (let i = n - 1; i >= 0; i--) if (!(ent[i][0] instanceof Date) || ent[i][0] < ini) ped.deleteRow(i + 2);
+  }
+  // 3. Papás, Pagos a Papás, Compras y Gastos en blanco (sin tocar encabezados ni fórmulas)
+  const limpiar = (nom, cols) => { const sh = ss.getSheetByName(nom); if (sh && sh.getMaxRows() > 1) sh.getRange(2, 1, sh.getMaxRows() - 1, cols).clearContent(); };
+  limpiar('Papás', 9); limpiar('Pagos a Papás', 4); limpiar('Compras', 4); limpiar(HOJAS.gastos, 5);
+  if (r.papa > 0 || r.mama > 0) {
+    const f = Utilities.parseDate('2026-12-31', ZONA, 'yyyy-MM-dd');
+    ss.getSheetByName('Papás').getRange(2, 1, 1, 9).setValues([[f, f, '', r.papa > 0 ? r.papa : '', '', r.mama > 0 ? r.mama : '', '', '', 'Saldo anterior (pendiente de 2026)']]);
+  }
+  // 4. Ganancia acumulada desde cero
+  ss.getSheetByName(HOJAS.params).getRange('B10').setValue(0);
+  ss.getSheetByName(HOJAS.params).getRange('A10').setValue('Ganancia antes del sistema');
+  props.setProperty('CIERRE_2026', new Date().toISOString() + ' ' + JSON.stringify(r));
+  Logger.log('Cierre 2026 hecho: ' + JSON.stringify(r));
 }
